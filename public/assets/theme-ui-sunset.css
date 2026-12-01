@@ -20,12 +20,6 @@
   --blend-color1: #f0cf91bc;
   --blend-color2: #f6bfa8bc;
   --blend-mask-color: #fff6;
-  --text-shadow-style-black:
-    2px 2px 2px #000, 2px 2px 2px #000, -2px -2px 2px #000, -2px -2px 2px #000,
-    2px -2px 2px #000, 2px -2px 2px #000, -2px 2px 2px #000, -2px 2px 2px #000;
-  --text-shadow-style-white:
-    2px 2px 2px #fff, 2px 2px 2px #fff, -2px -2px 2px #fff, -2px -2px 2px #fff,
-    2px -2px 2px #fff, 2px -2px 2px #fff, -2px 2px 2px #fff, -2px 2px 2px #fff;
 }
 
 #pagebackground {

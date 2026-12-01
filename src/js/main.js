@@ -17,10 +17,39 @@ import * as autoanalysis from "./automaticAnalysis.js";
 import * as fge from "./binaryEngine.js";
 import * as fgs from "./savedGames.js";
 
+// Since fairyground does not have a backend, we use hash instead of query to store data in URL to bypass 2KB URL length limitation of web servers and CDNs
+function ParseFakeQuery() {
+  const url = new URL(window.location.href.replace("#", "?"));
+  const query = new URLSearchParams(url.search);
+  return query;
+}
+
+function GoToErrorPage(Title, Description) {
+  let query = new URLSearchParams();
+  query.append("title", Title);
+  query.append("text", Description);
+  let error_page_path = window.location.pathname;
+  if (error_page_path.endsWith("/")) {
+    error_page_path += "error.html";
+  } else {
+    error_page_path = error_page_path.replace("index.html", "");
+    if (error_page_path.endsWith("/")) {
+      error_page_path += "error.html";
+    } else {
+      error_page_path += "/error.html";
+    }
+  }
+  window.location.replace(
+    `${window.location.protocol}//${window.location.host}${error_page_path}#${query.toString()}`,
+  );
+}
+
 // From <script src="./lib/stockfish.js"></script> in index.html
 if (typeof window.FairyStockfish == "undefined") {
-  window.alert("Cannot load fairy stockfish!");
-  throw Error("Cannot load fairy stockfish!");
+  GoToErrorPage(
+    "Fairy-Stockfish Error",
+    "Cannot initialize Fairy-Stockfish WebAssembly.",
+  );
 }
 const FairyStockfish = window.FairyStockfish;
 window.m = m;
@@ -290,7 +319,7 @@ class GameTree {
     }
     this.HistoryStack.push({
       fen: this.OriginalFEN,
-      movetree: this.MoveTree.ToString(),
+      movetree: this.MoveTree.ToString2(),
       moves: this.GetMoveListOfMove(this.CurrentMove),
       rootnodetext: this.MoveTree.RootNode.Move.TextAfter,
     });
@@ -302,7 +331,7 @@ class GameTree {
       this.HistoryStack = [
         {
           fen: this.OriginalFEN,
-          movetree: this.MoveTree.ToString(),
+          movetree: this.MoveTree.ToString2(),
           moves: this.GetMoveListOfMove(this.CurrentMove),
           rootnodetext: this.MoveTree.RootNode.Move.TextAfter,
         },
@@ -311,7 +340,7 @@ class GameTree {
     } else {
       this.HistoryStack[this.CurrentHistory] = {
         fen: this.OriginalFEN,
-        movetree: this.MoveTree.ToString(),
+        movetree: this.MoveTree.ToString2(),
         moves: this.GetMoveListOfMove(this.CurrentMove),
         rootnodetext: this.MoveTree.RootNode.Move.TextAfter,
       };
@@ -921,7 +950,7 @@ class GameTree {
       initialmovenumber = 1;
     }
     this.MoveTree.SetInitialCondition(initialmovenumber, initialmoverround, 2);
-    let tokens = this.MoveTree.ToPGNTokens(2).slice(1);
+    let tokens = this.MoveTree.ToPGNTokens2(2).slice(1);
     console.log(this.MoveTree);
     let i = 0;
     let tmpboard = new ffish.Board(this.Variant, this.OriginalFEN, this.Is960);
@@ -1057,7 +1086,7 @@ class GameTree {
       initialmovenumber = 1;
     }
     this.MoveTree.SetInitialCondition(initialmovenumber, initialmoverround, 2);
-    let tokens = this.MoveTree.ToPGNTokens(2);
+    let tokens = this.MoveTree.ToPGNTokens2(2);
     let i = 0,
       j = 0;
     let tmpboard = new ffish.Board(this.Variant, this.OriginalFEN, this.Is960);
@@ -1705,6 +1734,7 @@ class GameTree {
 }
 
 let gametree = new GameTree();
+window.gametree = gametree;
 
 //
 // Contents previously <script> in index.html
@@ -6542,16 +6572,18 @@ const App = () => {
   //
   // The query string can carry the variant and the position, so that a
   // board can be shared and reopened exactly as it is:
-  //   ?variant=<id>&fen=<FEN>&moves=<UCI moves>&chess960=1
+  //   #variant=<id>&fen=<FEN>&moves=<UCI moves>&chess960=1
   // It is read once on startup. The address bar is left alone after
   // that; the share button builds the link when it is clicked.
+  //
+  // Since fairyground does not have a backend, we use hash instead of query to store data in URL to bypass 2KB URL length limitation of web servers and CDNs
   // ---------------------------------------------------------------
   const SHARE_URL_MAX_LENGTH = 1800;
   let url_state_applied = false;
   let share_copied = false;
 
   const readUrlState = () => {
-    const params = new URLSearchParams(window.location.search);
+    const params = ParseFakeQuery();
     const value = (name) => {
       const raw = params.get(name);
       return raw == null ? "" : raw.trim();
@@ -6604,11 +6636,13 @@ const App = () => {
         }
       }
       url.search = params.toString();
-      return url.toString();
+      // Since fairyground does not have a backend, we use hash instead of query to store data in URL to bypass 2KB URL length limitation of web servers and CDNs
+      return url.toString().replace("?", "#");
     };
     const withmoves = build(true);
     // Long games would make the link unwieldy, so fall back to sharing
     // the current position only.
+    console.log(withmoves);
     return withmoves.length > SHARE_URL_MAX_LENGTH ? build(false) : withmoves;
   };
 
@@ -6654,10 +6688,12 @@ const App = () => {
     }, 300);
   };
 
-  const shareBoard = () => {
+  const shareBoard = (use_share = true) => {
     const url = buildShareUrl();
-    if (navigator.share) {
-      navigator.share({ title: "fairyground", url }).catch(() => undefined);
+    if (use_share && navigator.share) {
+      navigator
+        .share({ title: "fairyground", url })
+        .catch(() => shareBoard(false));
       return;
     }
     Promise.resolve(copyText(url)).catch((e) => {
@@ -13290,7 +13326,7 @@ const App = () => {
         m("p.title", "Automatic Analysis"),
         m(
           "p.hint",
-          "Note: It's recommended to load NNUE models for Fairy-Stockfish to get most accurate results. If you have loaded an analysis external engine which supports current variant, that engine will be used for analysis. To change threads, hash or multipv settings of the external engine, please go to engine management and change the options (Threads, Hash and MultiPV) of that engine.",
+          'Note: It\'s recommended to load NNUE models for Fairy-Stockfish to get most accurate results. If you have loaded an analysis external engine which supports current variant, that engine will be used for analysis. To change threads, hash or multipv settings of Fairy-Stockfish, please go to "Engine" tab. To change threads, hash or multipv settings of the external engine, please go to engine management and change the options (Threads, Hash and MultiPV) of that engine.',
         ),
         m("div", [
           m("p", "Engine analysis time per move:"),
@@ -13413,27 +13449,11 @@ const App = () => {
 
 const support_condition = isSupported();
 if (!support_condition.supported) {
-  let query = new URLSearchParams();
-  query.append("title", "Browser Not Supported");
-  query.append(
-    "text",
+  GoToErrorPage(
+    "Browser Not Supported",
     "Your browser is not supported for the following reason(s):\n\n" +
       support_condition.error_messages.join("\n\n") +
       "\n\nRecommendations:\n1. Use up-to-date Chrome, Edge or Firefox browser to open this page.\n2. This webpage cannot be opened directly from file explorer. You need to set up a http server to access it.\n3. Make sure that you have set the following response headers on the http server:\nCross-Origin-Opener-Policy: same-origin\nCross-Origin-Embedder-Policy: require-corp",
-  );
-  let error_page_path = window.location.pathname;
-  if (error_page_path.endsWith("/")) {
-    error_page_path += "error.html";
-  } else {
-    error_page_path = error_page_path.replace("index.html", "");
-    if (error_page_path.endsWith("/")) {
-      error_page_path += "error.html";
-    } else {
-      error_page_path += "/error.html";
-    }
-  }
-  window.location.replace(
-    `${window.location.protocol}//${window.location.host}${error_page_path}?${query.toString()}`,
   );
 } else {
   m.mount($("#root"), App);
@@ -15191,26 +15211,8 @@ function GenerateBoardImage(
   let imagewidth = ImageWidth;
   let imageheight = ImageHeight;
   let notation = dropdownBoardCoordinate.selectedIndex;
-  let whitename = "";
-  let blackname = "";
-  if (playWhite.checked) {
-    if (fge.state.first_engine instanceof fge.Engine) {
-      whitename = fge.state.first_engine.Name;
-    } else {
-      whitename = "In browser Fairy-Stockfish";
-    }
-  } else {
-    whitename = "Human Player";
-  }
-  if (playBlack.checked) {
-    if (fge.state.second_engine instanceof fge.Engine) {
-      blackname = fge.state.second_engine.Name;
-    } else {
-      blackname = "In browser Fairy-Stockfish";
-    }
-  } else {
-    blackname = "Human Player";
-  }
+  let whitename = "?";
+  let blackname = "?";
   whitename = gametree.GameHeaders.get("White") || whitename;
   blackname = gametree.GameHeaders.get("Black") || blackname;
   if (GenerationMode == "current") {
@@ -18017,6 +18019,7 @@ function validateFEN(FEN, showNoErrorMessage) {
     window.alert("Error: Invalid move counter.");
     return false;
   }
+  return false;
 }
 
 function LoadPositionVariant(side, file) {
@@ -19576,8 +19579,8 @@ function updateChessground(apply_position) {
       check: getCheckSquares(board),
       turnColor: getColor(board),
       movable: {
-        color: getColorOrUndefined(board),
-        dests: getDests(board),
+        color: isBoardSetup.checked ? "both" : getColorOrUndefined(board),
+        dests: isBoardSetup.checked ? EmptyMap : getDests(board),
       },
     });
     displayHiddenDroppablePiece(board);

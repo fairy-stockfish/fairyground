@@ -22,16 +22,6 @@
           '<link rel="stylesheet" href="assets/theme-ui-' + theme + '.css" />',
         );
       })();
-
-      document.addEventListener("DOMContentLoaded", () => {
-        const params = new URLSearchParams(window.location.search);
-        const title = params.get("title");
-        const text = params.get("text");
-        document.getElementById("title").textContent = title || "Error";
-        document.getElementById("text").textContent =
-          text ||
-          "There is an error in fairyground. The page cannot be loaded.";
-      });
     </script>
     <style>
       .error {
@@ -87,5 +77,14 @@
         <pre id="text" class="bg-highlight"></pre>
       </section>
     </main>
+    <script>
+      const parsed_url = new URL(window.location.href.replace("#", "?"));
+      const params = new URLSearchParams(parsed_url.search);
+      const title = params.get("title");
+      const text = params.get("text");
+      document.getElementById("title").textContent = title || "Error";
+      document.getElementById("text").textContent =
+        text || "There is an error in fairyground. The page cannot be loaded.";
+    </script>
   </body>
 </html>

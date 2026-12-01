@@ -36,6 +36,17 @@
   --surface-alpha: 1;
   color-scheme: light;
 
+  --text-shadow-style-black:
+    2px 2px 2px #000, 2px 2px 2px #000, -2px -2px 2px #000, -2px -2px 2px #000,
+    2px -2px 2px #000, 2px -2px 2px #000, -2px 2px 2px #000, -2px 2px 2px #000,
+    1px 1px 1px #000, 1px 1px 1px #000, -1px -1px 1px #000, -1px -1px 1px #000,
+    1px -1px 1px #000, 1px -1px 1px #000, -1px 1px 1px #000, -1px 1px 1px #000;
+  --text-shadow-style-white:
+    2px 2px 2px #fff, 2px 2px 2px #fff, -2px -2px 2px #fff, -2px -2px 2px #fff,
+    2px -2px 2px #fff, 2px -2px 2px #fff, -2px 2px 2px #fff, -2px 2px 2px #fff,
+    1px 1px 1px #fff, 1px 1px 1px #fff, -1px -1px 1px #fff, -1px -1px 1px #fff,
+    1px -1px 1px #fff, 1px -1px 1px #fff, -1px 1px 1px #fff, -1px 1px 1px #fff;
+
   --disastrous-move-color: #dc143c;
   --bad-move-color: #ffa500;
   --dubious-move-color: #ffd700;

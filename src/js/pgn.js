@@ -197,7 +197,6 @@ export function ParsePGNMovesToMoveTree(
   let tree = new movelib.MoveTree();
   let i = 0;
   let items = PreprocessPGN(MovesText).trim().split(WhiteSpaceMatcher);
-  console.log(items);
   let content = "";
   let aftermovenum = false;
   let stack = [];

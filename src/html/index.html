@@ -95,29 +95,9 @@
 
     <script src="./lib/stockfish.js"></script>
     <script>
-      if (!Stockfish) {
-        let query = new URLSearchParams();
-        query.append("title", "Module Error");
-        query.append(
-          "text",
-          "Cannot load fairy-stockfish WASM. Open developer tools and switch to console for more information.",
-        );
-        let error_page_path = window.location.pathname;
-        if (error_page_path.endsWith("/")) {
-          error_page_path += "error.html";
-        } else {
-          error_page_path = error_page_path.replace("index.html", "");
-          if (error_page_path.endsWith("/")) {
-            error_page_path += "error.html";
-          } else {
-            error_page_path += "/error.html";
-          }
-        }
-        window.location.replace(
-          `${window.location.protocol}//${window.location.host}${error_page_path}?${query.toString()}`,
-        );
+      if (Stockfish) {
+        window.FairyStockfish = Stockfish;
       }
-      window.FairyStockfish = Stockfish;
     </script>
     <script src="gif.js"></script>
     <script src="bundle.js"></script>

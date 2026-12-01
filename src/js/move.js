@@ -943,6 +943,96 @@ export class MoveTree {
     return result;
   }
 
+  // Non recursion version of ToPGNTokens(TotalMoverCount) above to avoid stack depth limit
+  ToPGNTokens2(TotalMoverCount) {
+    if (typeof TotalMoverCount != "number") {
+      throw TypeError();
+    }
+    if (TotalMoverCount < 2) {
+      throw RangeError("Total mover count must be greater than or equal to 2.");
+    }
+    const result = [
+      new MoveTreeNodeMovePair(this.RootNode, this.RootNode.Move, false),
+    ];
+    let depth = 0;
+    let startmovenumber = this.InitialHalfMoveNumber;
+    let initialmoverround = this.InitialMoverRound;
+    const node_stack = [];
+    const index_stack = [];
+    const program_counter_stack = [];
+    let node = this.RootNode;
+    let i = 1;
+    let program_counter = 0;
+    while (true) {
+      switch (program_counter) {
+        case 0: {
+          node.Move.HalfMoveNumber = startmovenumber + depth - 1;
+          node.Move.MoverRound =
+            (depth + initialmoverround - 1) % TotalMoverCount;
+          if (node.NextNodes.length > 0) {
+            result.push(
+              new MoveTreeNodeMovePair(
+                node.NextNodes[0],
+                node.NextNodes[0].Move,
+                false,
+              ),
+            );
+          } else {
+            result.push(
+              new MoveTreeNodeMovePair(node, new Move(")", 0, 0), true),
+            );
+          }
+        }
+        case 1: {
+          if (i < node.NextNodes.length) {
+            result.push(
+              new MoveTreeNodeMovePair(node, new Move("(", 0, 0), true),
+            );
+            result.push(
+              new MoveTreeNodeMovePair(
+                node.NextNodes[i],
+                node.NextNodes[i].Move,
+                false,
+              ),
+            );
+            depth++;
+            node_stack.push(node);
+            index_stack.push(i);
+            program_counter_stack.push(1);
+            node = node.NextNodes[i];
+            i = 1;
+            program_counter = 0;
+            continue;
+          }
+          if (node.NextNodes.length > 0) {
+            depth++;
+            node_stack.push(node);
+            index_stack.push(i);
+            program_counter_stack.push(2);
+            node = node.NextNodes[0];
+            i = 1;
+            program_counter = 0;
+            continue;
+          }
+        }
+        case 2: {
+        }
+      }
+      depth--;
+      if (node_stack.length == 0) {
+        break;
+      }
+      node = node_stack.pop();
+      i = index_stack.pop();
+      program_counter = program_counter_stack.pop();
+      if (program_counter == 1) {
+        i++;
+      }
+    }
+    result.pop();
+    return result;
+  }
+
   ToString() {
     let result = [];
     function Traverse(Node) {
@@ -964,6 +1054,63 @@ export class MoveTree {
       }
     }
     Traverse(this.RootNode);
+    result.pop();
+    return result.join("\x00");
+  }
+
+  // Non recursion version of ToString() above to avoid stack depth limit
+  ToString2() {
+    const result = [];
+    const node_stack = [];
+    const index_stack = [];
+    const program_counter_stack = [];
+    let node = this.RootNode;
+    let i = 1;
+    let program_counter = 0;
+    while (true) {
+      switch (program_counter) {
+        case 0: {
+          if (node.NextNodes.length > 0) {
+            result.push(node.NextNodes[0].Move.ToString());
+          } else {
+            result.push(")");
+          }
+        }
+        case 1: {
+          if (i < node.NextNodes.length) {
+            result.push("(");
+            result.push(node.NextNodes[i].Move.ToString());
+            node_stack.push(node);
+            index_stack.push(i);
+            program_counter_stack.push(1);
+            node = node.NextNodes[i];
+            i = 1;
+            program_counter = 0;
+            continue;
+          }
+          if (node.NextNodes.length > 0) {
+            node_stack.push(node);
+            index_stack.push(i);
+            program_counter_stack.push(2);
+            node = node.NextNodes[0];
+            i = 1;
+            program_counter = 0;
+            continue;
+          }
+        }
+        case 2: {
+        }
+      }
+      if (node_stack.length == 0) {
+        break;
+      }
+      node = node_stack.pop();
+      i = index_stack.pop();
+      program_counter = program_counter_stack.pop();
+      if (program_counter == 1) {
+        i++;
+      }
+    }
     result.pop();
     return result.join("\x00");
   }
