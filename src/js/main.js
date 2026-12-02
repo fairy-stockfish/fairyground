@@ -14,6 +14,7 @@ import * as boardpeek from "./boardInMoveListPanel.js";
 import * as timing from "./timing.js";
 import * as analysisutil from "./analysisUtil.js";
 import * as autoanalysis from "./automaticAnalysis.js";
+import * as customtheme from "./customTheme.js";
 import * as fge from "./binaryEngine.js";
 import * as fgs from "./savedGames.js";
 
@@ -2868,9 +2869,7 @@ const LoadThemes = () => {
     let rawText;
     let themesettings;
     if (typeof data == "string") {
-      data = data.replace(/\r\n/g, "\n");
-      data = data.replace(/\r/g, "\n");
-      rawText = data.split("\n");
+      rawText = data.replace(/\r\n|\r/g, "\n").split("\n");
       console.log("theme data:", rawText);
       let i = 0;
       let j = 0;
@@ -2917,7 +2916,7 @@ const LoadThemes = () => {
             return element.charAt(0) == "@";
           });
           themeavailable = themeavailable.filter((element) => {
-            return element.charAt(0) != "@";
+            return element.charAt(0) != "@" && element != "userdefined";
           });
           for (j = 0; j < require_list.length; j++) {
             if (themes[0].includes(require_list[j].substring(1))) {
@@ -2940,7 +2939,7 @@ const LoadThemes = () => {
             return element.charAt(0) == "@";
           });
           boardthemeavailable = boardthemeavailable.filter((element) => {
-            return element.charAt(0) != "@";
+            return element.charAt(0) != "@" && element != "userdefinedboard";
           });
           for (j = 0; j < require_board_list.length; j++) {
             if (themes[0].includes(require_board_list[j].substring(1))) {
@@ -3395,7 +3394,11 @@ function getVariantWikiPageURL(variant, useplaceholder) {
 let lastBoardSizeKey = "";
 function updateBoardSize(force) {
   const container = document.getElementById("chessground-container-div");
+  const container_mini = document.getElementById(
+    "chessground-mini-container-div",
+  );
   const wrap = document.getElementById("chessground-board");
+  const wrap_mini = document.getElementById("chessground-board-mini");
   const column = document.getElementById("boardcol");
   if (!container || !wrap || !column) {
     return;
@@ -3422,19 +3425,24 @@ function updateBoardSize(force) {
   // it would clamp the natural width and distort the ratio.
   const inlinewidth = wrap.style.width;
   const inlineheight = wrap.style.height;
+  const inlinewidth_mini = wrap_mini.style.width;
+  const inlineheight_mini = wrap_mini.style.height;
   wrap.style.width = "";
   wrap.style.height = "";
   wrap.style.maxWidth = "none";
   wrap.style.width = inlinewidth;
   wrap.style.height = inlineheight;
   wrap.style.maxWidth = "";
-  const cg_board = wrap.getElementsByTagName("cg-board")[0];
+  wrap_mini.style.width = "";
+  wrap_mini.style.height = "";
+  wrap_mini.style.maxWidth = "none";
+  wrap_mini.style.width = inlinewidth_mini;
+  wrap_mini.style.height = inlineheight_mini;
+  wrap_mini.style.maxWidth = "";
   // square_aspect_ratio = square_width / square_height
-  let square_aspect_ratio = cg_board
+  let square_aspect_ratio = wrap
     ? parseFloat(
-        window
-          .getComputedStyle(cg_board)
-          .getPropertyValue("--square-aspect-ratio"),
+        getComputedStyle(wrap).getPropertyValue("--square-aspect-ratio"),
       ) || 1
     : 1;
   let aspect = (files / ranks) * square_aspect_ratio;
@@ -3460,11 +3468,21 @@ function updateBoardSize(force) {
   lastBoardSizeKey = key;
   wrap.style.width = `${w}px`;
   wrap.style.height = `${h}px`;
+  const w_mini = 320;
+  const h_mini = w_mini / aspect;
+  wrap_mini.style.width = `${w_mini}px`;
+  wrap_mini.style.height = `${h_mini}px`;
   const pocketwraps = container.querySelectorAll(
     ".cg-wrap.pocket-top, .cg-wrap.pocket-bottom",
   );
   for (i = 0; i < pocketwraps.length; i++) {
     pocketwraps[i].style.width = `${w}px`;
+  }
+  const pocketwraps_mini = container_mini.querySelectorAll(
+    ".cg-wrap.pocket-top, .cg-wrap.pocket-bottom",
+  );
+  for (i = 0; i < pocketwraps_mini.length; i++) {
+    pocketwraps_mini[i].style.width = `${w_mini}px`;
   }
   document.body.dispatchEvent(new Event("chessground.resize"));
   const cgcontainer = wrap.getElementsByTagName("cg-container")[0];
@@ -3474,6 +3492,16 @@ function updateBoardSize(force) {
       if (pocket && pocket.style.getPropertyValue("--pocketLength")) {
         pocket.style.setProperty("--cg-width", cgcontainer.style.width);
         pocket.style.setProperty("--cg-height", cgcontainer.style.height);
+      }
+    });
+  }
+  const cgcontainer_mini = wrap_mini.getElementsByTagName("cg-container")[0];
+  if (cgcontainer_mini) {
+    ["pocket-top-mini", "pocket-bottom-mini"].forEach((id) => {
+      const pocket = document.getElementById(id);
+      if (pocket && pocket.style.getPropertyValue("--pocketLength")) {
+        pocket.style.setProperty("--cg-width", cgcontainer_mini.style.width);
+        pocket.style.setProperty("--cg-height", cgcontainer_mini.style.height);
       }
     });
   }
@@ -5252,6 +5280,7 @@ const App = () => {
     let index = 0;
     let piececlasses = [];
     let boardclasses = [];
+    let new_option;
     index = themes[0].indexOf($("#dropdown-variant").value);
     if (index < 0 || $("#dropdown-variant").value == "") {
       index = themes[0].indexOf("");
@@ -5270,36 +5299,42 @@ const App = () => {
     }
     if (piececlasses.length > 0) {
       piececlasses.forEach((val) => {
-        let newOption = document.createElement("option");
-        newOption.text = getThemeName(val);
-        newOption.value = val;
-        piecethemedropdown.add(newOption);
+        new_option = document.createElement("option");
+        new_option.text = getThemeName(val);
+        new_option.value = val;
+        piecethemedropdown.add(new_option);
         //console.log(val);
       });
     } else {
-      let newOption = document.createElement("option");
-      newOption.text = "Default Pieces";
-      newOption.value = "default";
-      piecethemedropdown.add(newOption);
-      newOption = document.createElement("option");
-      newOption.text = getThemeName("userdefined");
-      newOption.value = "userdefined";
-      piecethemedropdown.add(newOption);
+      new_option = document.createElement("option");
+      new_option.text = "Default Pieces";
+      new_option.value = "default";
+      piecethemedropdown.add(new_option);
     }
+    new_option = document.createElement("option");
+    new_option.text = getThemeName("userdefined");
+    new_option.value = "userdefined";
+    new_option.hidden = true;
+    piecethemedropdown.add(new_option);
     if (boardclasses.length > 0) {
       boardclasses.forEach((val) => {
-        let newOption = document.createElement("option");
-        newOption.text = getThemeName(val);
-        newOption.value = val;
-        boardthemedropdown.add(newOption);
+        new_option = document.createElement("option");
+        new_option.text = getThemeName(val);
+        new_option.value = val;
+        boardthemedropdown.add(new_option);
         //console.log(val);
       });
     } else {
-      let newOption = document.createElement("option");
-      newOption.text = "Default Board";
-      newOption.value = "defaultboard";
-      boardthemedropdown.add(newOption);
+      new_option = document.createElement("option");
+      new_option.text = "Default Board";
+      new_option.value = "defaultboard";
+      boardthemedropdown.add(new_option);
     }
+    new_option = document.createElement("option");
+    new_option.text = getThemeName("userdefinedboard");
+    new_option.value = "userdefinedboard";
+    new_option.hidden = true;
+    boardthemedropdown.add(new_option);
   };
 
   const updateThemeDropdowns = (piecethemeid, boardthemeid) => {
@@ -5658,8 +5693,7 @@ const App = () => {
       stockfish.postMessage(`setoption name EvalFile value ${filename}`);
       // Automatically set variant
       const variant = selected.name.split(/[_.-]+/)[0];
-      $("#dropdown-variant").value = variant;
-      $("#dropdown-variant").dispatchEvent(new Event("change"));
+      selectVariant(variant);
     }
   };
 
@@ -5762,12 +5796,29 @@ const App = () => {
   }
 
   const onSelectUserGraphics = async (e) => {
-    var files_count = e.currentTarget.files.length;
-    var files = [];
+    let files_count = e.currentTarget.files.length;
+    let files = [];
+
+    let loaded_count = 0;
+    let total_count = 0;
 
     if (!e.currentTarget.files.length) {
     } else {
-      style = document.createElement("style");
+      let text = [];
+
+      function Load(css) {
+        let elem = document.getElementById("customtheme-style");
+        while (elem) {
+          elem.remove();
+          elem = document.getElementById("customtheme-style");
+        }
+        const style = document.createElement("style");
+        style.textContent = css;
+        style.id = "customtheme-style";
+        document.head.appendChild(style);
+        changePieceSet("userdefined");
+        custom_themes.OnUserLoadedImages();
+      }
 
       // See what files are being loaded.
       for (let i = 0; i < files_count; i++) {
@@ -5778,10 +5829,11 @@ const App = () => {
       }
 
       console.log("File count: " + files.length);
+      total_count = files.length;
 
       for (let i = 0; i < files.length; i++) {
+        console.log(loaded_count);
         const selected = files[i];
-        var bloburl = URL.createObjectURL(selected);
         var filename = files[i].name.split(".")[0].toLowerCase();
         var piececolor = filename.substr(0, 1);
         var pieceletter = filename.substr(1, 2).replace("+", "p");
@@ -5791,41 +5843,79 @@ const App = () => {
         } else if (piececolor == "w") {
           piececolor = "white";
         } else {
-          console.log(`File '${filename}' does not match naming convention.`);
+          console.warn(
+            `File '${filename}' does not match naming convention: Invalid piece color "${piececolor}".`,
+          );
+          loaded_count++;
           continue;
         }
         if (filename.length != 2 && filename.length != 3) {
-          console.log(`File '${filename}' does not match naming convention.`);
+          console.warn(
+            `File '${filename}' does not match naming convention: Invalid syntax.`,
+          );
+          loaded_count++;
           continue;
         }
         if (filename.length == 2 && !isLetter(filename.substr(1, 1))) {
-          console.log(`File '${filename}' does not match naming convention.`);
+          console.warn(
+            `File '${filename}' does not match naming convention: Invalid piece letter "${filename.substr(1, 1)}".`,
+          );
+          loaded_count++;
           continue;
         }
         if (filename.length == 3 && filename.substr(1, 1) != "+") {
-          console.log(`File '${filename}' does not match naming convention.`);
+          console.warn(
+            `File '${filename}' does not match naming convention: Invalid promotion mark "${filename.substr(1, 1)}".`,
+          );
+          loaded_count++;
           continue;
         }
         if (filename.length == 3 && !isLetter(filename.substr(2, 1))) {
-          console.log(`File '${filename}' does not match naming convention.`);
+          console.warn(
+            `File '${filename}' does not match naming convention: Invalid piece letter "${filename.substr(2, 1)}".`,
+          );
+          loaded_count++;
           continue;
         }
         //console.log(filename);
         //console.log(piececolor);
         //console.log(pieceletter);
-        console.log(`${bloburl}`);
+        //console.log(`${bloburl}`);
         //console.log(`${selected}`);
-        if (selected) {
-          style.textContent =
-            style.textContent +
-            `.userdefined .cg-wrap piece.${pieceletter}-piece.${piececolor} { background-image: url('${bloburl}');} `;
+        if (selected instanceof Blob) {
+          const reader = new FileReader();
+          const letter = pieceletter;
+          const color = piececolor;
+          reader.onload = (e) => {
+            const result = e.target.result;
+            if (typeof result == "string") {
+              text.push(
+                `.userdefined .cg-wrap piece.${letter}-piece.${color}{background-image:url("${result}")}`,
+              );
+              loaded_count++;
+              console.log(`${loaded_count} / ${total_count}`, result, text);
+              if (loaded_count >= total_count) {
+                Load(text.join(""));
+              }
+            }
+          };
+          reader.onerror = () => {
+            loaded_count++;
+            if (loaded_count >= total_count) {
+              Load(text.join(""));
+            }
+          };
+          reader.onabort = () => {
+            loaded_count++;
+            if (loaded_count >= total_count) {
+              Load(text.join(""));
+            }
+          };
+          reader.readAsDataURL(selected);
+        } else {
+          loaded_count++;
         }
       }
-
-      //console.log(`${style.textContent}`);
-      document.head.appendChild(style);
-
-      changePieceSet("userdefined");
     }
   };
 
@@ -7547,6 +7637,20 @@ const App = () => {
     m.redraw();
   };
 
+  const LoadCustomCSS = (css) => {
+    let elem = document.getElementById("customtheme-style");
+    while (elem) {
+      elem.remove();
+      elem = document.getElementById("customtheme-style");
+    }
+    const stylesheet = document.createElement("style");
+    stylesheet.textContent = css;
+    stylesheet.id = "customtheme-style";
+    document.head.appendChild(stylesheet);
+    changePieceSet("userdefined");
+    changeBoardSet("userdefinedboard");
+  };
+
   const getVarianStatisticsSingleGame = (
     variant,
     starting_fen,
@@ -7872,7 +7976,7 @@ const App = () => {
         choices.push({
           value,
           selected,
-          title: `${promoted ? "Promoted " : ""}${white ? "white" : "black"} ${letter} (${white ? "First" : "Second"} mover)`,
+          title: `${promoted ? "Promoted " : ""} ${letter} piece (${white ? "First" : "Second"} mover)`,
           pieceClass: `${promoted ? "p" : ""}${letter.toLowerCase()}-piece ${white ? "white" : "black"}`,
         });
       }
@@ -8720,7 +8824,7 @@ const App = () => {
                   .classList.remove("hidden");
               },
             },
-            "Automatic Analysis Setup",
+            "Automatic analysis setup",
           ),
           m("div", { hidden: !analysis_mode }, [
             m(
@@ -11872,14 +11976,7 @@ const App = () => {
                       );
                     },
                   },
-                  [
-                    m("option", { value: "default" }, "Default Pieces"),
-                    m(
-                      "option",
-                      { value: "userdefined" },
-                      getThemeName("userdefined"),
-                    ),
-                  ],
+                  [m("option", { value: "default" }, "Default Pieces")],
                 ),
                 m(
                   "button.sm.iconbtn",
@@ -11891,8 +11988,9 @@ const App = () => {
                         "dropdown-piecetheme",
                       );
                       changePieceSet(
-                        dropdown[(dropdown.selectedIndex + 1) % dropdown.length]
-                          .value,
+                        dropdown[
+                          (dropdown.selectedIndex + 1) % (dropdown.length - 1)
+                        ].value,
                         true,
                       );
                     },
@@ -11928,8 +12026,9 @@ const App = () => {
                         "dropdown-boardtheme",
                       );
                       changeBoardSet(
-                        dropdown[(dropdown.selectedIndex + 1) % dropdown.length]
-                          .value,
+                        dropdown[
+                          (dropdown.selectedIndex + 1) % (dropdown.length - 1)
+                        ].value,
                         true,
                       );
                     },
@@ -11982,6 +12081,26 @@ const App = () => {
                   icon("swap", 14),
                 ),
               ]),
+            ]),
+          ]),
+          m("div", [
+            m("div.setting", [
+              m("span", "Custom piece / board graphics"),
+              m(
+                "button",
+                {
+                  type: "button",
+                  disabled: !is_ready,
+                  onclick: () => {
+                    settings_open = false;
+                    document
+                      .getElementById("customtheme")
+                      .classList.remove("hidden");
+                    custom_themes.Render();
+                  },
+                },
+                "Customize...",
+              ),
             ]),
           ]),
           m("div", [
@@ -12698,6 +12817,7 @@ const App = () => {
               type: "file",
               disabled: !is_ready || review_mode || board_setup_mode,
               onchange: onSelectVariantsFile,
+              accept: ".ini",
             }),
           ]),
           m("div", { hidden: during_play }, [
@@ -12710,6 +12830,7 @@ const App = () => {
             m("input#posvariant-txt", {
               type: "file",
               disabled: !is_ready || review_mode || board_setup_mode,
+              accept: ".txt",
             }),
           ]),
           m("div", { hidden: during_play }, [
@@ -12737,6 +12858,7 @@ const App = () => {
               type: "file",
               disabled: !is_ready || review_mode || board_setup_mode,
               onchange: onSelectVariantSettings,
+              accept: ".txt",
             }),
           ]),
         ]),
@@ -13145,7 +13267,7 @@ const App = () => {
             ],
           ),
         ]),
-        m("div#imagegeneratoractions", [
+        m("div#imagegeneratoractions.control-buttons", [
           m(
             "button#exitimagegenerator.ghost",
             {
@@ -13190,7 +13312,7 @@ const App = () => {
           m("p", "Second player name:"),
           m("input[type=text]#pgnblackname"),
         ]),
-        m("div#pgnheadercontrol", [
+        m("div#pgnheadercontrol.control-buttons", [
           m("button#pgnheadercancel.ghost", { type: "button" }, "Cancel"),
           m("button#pgnheadersave.primary", { type: "button" }, "Save"),
         ]),
@@ -13305,7 +13427,7 @@ const App = () => {
             m("span", "[N] - Novelty"),
           ]),
         ]),
-        m("div#pgnsymbolscontrol", [
+        m("div#pgnsymbolscontrol.control-buttons", [
           m("button#pgnsymbolscancel.ghost", { type: "button" }, "Cancel"),
           m("button#pgnsymbolssave.primary", { type: "button" }, "Save"),
         ]),
@@ -13317,7 +13439,7 @@ const App = () => {
           'Note: Contents enclosed by square brackets, like "[%csl Ye4]", are special values used to represent additional information on this position, such as board markers, termination and evaluations. Deleting these will remove such information. Meanwhile, curly brackets ("{", "}") are not allowed in comments.',
         ),
         m("textarea#pgntextinput"),
-        m("div#pgntextcontrol", [
+        m("div#pgntextcontrol.control-buttons", [
           m("button#pgntextcancel.ghost", { type: "button" }, "Cancel"),
           m("button#pgntextsave.primary", { type: "button" }, "Save"),
         ]),
@@ -13390,7 +13512,7 @@ const App = () => {
           "p#autoanalysis-estimatedtime",
           `Estimated time: ${formatClock(auto_analysis_time * mainline_move_length)}`,
         ),
-        m("div#autoanalysis-control", [
+        m("div#autoanalysis-control.control-buttons", [
           m(
             "button#autoanalysis-cancel.ghost",
             {
@@ -13438,6 +13560,99 @@ const App = () => {
         ),
       ]),
       m("div#autoanalysis-blocker", { hidden: !auto_analysis_started }),
+      m("div#customtheme.hidden.popup", [
+        m("p.title", "Custom Piece / Board Graphics"),
+        m(
+          "p.hint",
+          'Note: Some variants like Shogi and Shogi-related variants have different piece images of first mover and second mover when you flip the board. In this case please check "Use board orientation related images" to set piece images on different board orientation.',
+        ),
+        m(
+          "label#label-orientationrelatedgraphics.toggle",
+          {
+            title:
+              "When checked, piece images will use different images on different board orientations (Board flipping). Otherwise the piece images are the same when the board is flipped.",
+          },
+          [
+            m("input[type=checkbox]#orientationrelatedgraphics.box", {
+              onchange: (e) => {
+                custom_themes.SameImageOnBothOrientation = !e.target.checked;
+                custom_themes.Render();
+              },
+            }),
+            m("span", "Use board orientation related images"),
+          ],
+        ),
+        m("div#customtheme-table"),
+        m("div#customtheme-control.control-buttons", [
+          m(
+            "button.ghost",
+            {
+              type: "button",
+              onclick: () => {
+                document.getElementById("customtheme").classList.add("hidden");
+              },
+            },
+            "Close",
+          ),
+          m(
+            "button.soft",
+            {
+              type: "button",
+              title:
+                "Click to save the theme you created above to a CSS file so that you can load them again.",
+              onclick: () => {
+                DownloadFile(
+                  custom_themes.GenerateCSS(),
+                  "custom_graphics.css",
+                  "text/plain",
+                );
+              },
+            },
+            "Save CSS",
+          ),
+          m(
+            "button.primary",
+            {
+              type: "button",
+              title:
+                "Click to apply the theme you created above to the pieces and the board.",
+              onclick: () => {
+                LoadCustomCSS(custom_themes.GenerateCSS());
+                document.getElementById("customtheme").classList.add("hidden");
+              },
+            },
+            "Apply",
+          ),
+          m(
+            "button.primary",
+            {
+              type: "button",
+              title: "Click to load a CSS you saved before.",
+              onclick: () => {
+                document.getElementById("customtheme-loadcss").click();
+              },
+            },
+            "Load CSS...",
+          ),
+        ]),
+        m("input#customtheme-loadcss", {
+          hidden: true,
+          type: "file",
+          accept: ".css",
+          onchange: (e) => {
+            const selected = e.currentTarget.files[0];
+            if (selected) {
+              let reader = new FileReader();
+              reader.readAsText(selected);
+              reader.onload = () => {
+                LoadCustomCSS(reader.result);
+                custom_themes.OnUserLoadedImages();
+                document.getElementById("customtheme").classList.add("hidden");
+              };
+            }
+          },
+        }),
+      ]),
       m("div#themedetectorcontainer"),
       m("div#tempbackground1.pagebackground"),
       m("div#tempbackground2.pagebackground.show"),
@@ -13700,6 +13915,7 @@ const pAutoAnalysisEvaluationProgress = document.getElementById(
 const divAutoAnalysisEvaluationGraph = document.getElementById(
   "autoanalysis-evalhistory",
 );
+const divCustomThemeTable = document.getElementById("customtheme-table");
 const soundMove = new Audio("assets/sound/thearst3rd/move.mp3");
 const soundCapture = new Audio("assets/sound/thearst3rd/capture.mp3");
 const soundCheck = new Audio("assets/sound/thearst3rd/check.mp3");
@@ -13963,11 +14179,16 @@ let evalhistorygraph = new evalhistory.EvaluationHistoryGraph(
     }
   },
 );
+let custom_themes = new customtheme.CustomThemeApp(
+  divCustomThemeTable,
+  themedetector,
+);
 
 document.addEventListener("themechange", (event) => {
   if (event instanceof CustomEvent) {
     themedetector.SetThemes(event.detail.piece, event.detail.board);
     updatePGNDivision(false);
+    custom_themes.Render();
   }
 });
 

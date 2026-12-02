@@ -1,0 +1,518 @@
+const m = require("mithril");
+import * as themeutil from "./chessgroundtheme.js";
+
+const CSSURLAbsolutePathToRelativePathMatcher = new RegExp(
+  ".*?\\/assets\\/",
+  "",
+);
+
+function PieceIDToChessgroundCSSSelector(PieceID, Orientation) {
+  if (typeof PieceID != "string" || typeof Orientation != "string") {
+    throw TypeError();
+  }
+  let piece_id = "";
+  let piece_color = "";
+  let pocket_position = "";
+  if (PieceID.startsWith("+")) {
+    piece_id = `p${PieceID[1].toLowerCase()}-piece`;
+    if (PieceID.charCodeAt(1) >= 65 && PieceID.charCodeAt(1) <= 90) {
+      piece_color = "white";
+    } else if (PieceID.charCodeAt(1) >= 97 && PieceID.charCodeAt(1) <= 122) {
+      piece_color = "black";
+    }
+  } else {
+    if (PieceID == "*") {
+      piece_id = "_-piece";
+    } else {
+      piece_id = `${PieceID[0].toLowerCase()}-piece`;
+      if (PieceID.charCodeAt(0) >= 65 && PieceID.charCodeAt(0) <= 90) {
+        piece_color = "white";
+      } else if (PieceID.charCodeAt(0) >= 97 && PieceID.charCodeAt(0) <= 122) {
+        piece_color = "black";
+      }
+    }
+  }
+  if (piece_color == Orientation) {
+    pocket_position = "bottom";
+  } else {
+    pocket_position = "top";
+  }
+  if (piece_color) {
+    return `.userdefined .cg-wrap.orientation-${Orientation} piece.${piece_id}.${piece_color},.userdefined .cg-wrap.pocket-${pocket_position} piece.${piece_id}.${piece_color}`;
+  } else {
+    return `.userdefined .cg-wrap.orientation-${Orientation} piece.${piece_id}`;
+  }
+}
+
+class CustomTheme {
+  constructor(ThemeDetector) {
+    if (!(ThemeDetector instanceof themeutil.ChessgroundThemeDetector)) {
+      throw TypeError();
+    }
+    this.PieceImageURLsWhiteOrientation = new Map([["", ""]]);
+    this.PieceImageURLsBlackOrientation = new Map([["", ""]]);
+    this.BoardImageURL = "";
+    this.ThemeDetector = ThemeDetector;
+    this.SquareAspectRatio = 1;
+  }
+
+  SetBoardImage(FileBlob, OnFinishedCallback) {
+    if (
+      !(FileBlob instanceof Blob) ||
+      typeof OnFinishedCallback != "function"
+    ) {
+      throw TypeError();
+    }
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const result = event.target.result;
+      if (typeof result == "string") {
+        this.BoardImageURL = result;
+        OnFinishedCallback();
+      }
+    };
+    reader.onerror = (event) => {
+      console.error("Error reading file: ", reader.error);
+    };
+    reader.readAsDataURL(FileBlob);
+  }
+
+  UnsetBoardImage() {
+    this.BoardImageURL = "";
+  }
+
+  ClearBoardImage() {
+    this.BoardImageURL = null;
+  }
+
+  IsBoardImageDefault() {
+    return this.BoardImageURL == "";
+  }
+
+  SetPieceImage(PieceID, Orientation, FileBlob, OnFinishedCallback) {
+    if (
+      typeof PieceID != "string" ||
+      typeof Orientation != "string" ||
+      !(FileBlob instanceof Blob) ||
+      typeof OnFinishedCallback != "function"
+    ) {
+      throw TypeError();
+    }
+    if (!themeutil.PieceCharacters.includes(PieceID)) {
+      throw Error(`Invalid piece ID: ${PieceID}`);
+    }
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const result = event.target.result;
+      if (typeof result == "string") {
+        if (Orientation == "white" || Orientation == "both") {
+          this.PieceImageURLsWhiteOrientation.set(PieceID, result);
+        }
+        if (Orientation == "black" || Orientation == "both") {
+          this.PieceImageURLsBlackOrientation.set(PieceID, result);
+        }
+        OnFinishedCallback();
+      }
+    };
+    reader.onerror = (event) => {
+      console.error("Error reading file: ", reader.error);
+    };
+    reader.readAsDataURL(FileBlob);
+  }
+
+  UnsetPieceImage(PieceID, Orientation) {
+    if (typeof PieceID != "string" || typeof Orientation != "string") {
+      throw TypeError();
+    }
+    if (Orientation == "white" || Orientation == "both") {
+      this.PieceImageURLsWhiteOrientation.delete(PieceID);
+    }
+    if (Orientation == "black" || Orientation == "both") {
+      this.PieceImageURLsBlackOrientation.delete(PieceID);
+    }
+  }
+
+  ClearPieceImage(PieceID, Orientation) {
+    if (typeof PieceID != "string" || typeof Orientation != "string") {
+      throw TypeError();
+    }
+    if (Orientation == "white" || Orientation == "both") {
+      this.PieceImageURLsWhiteOrientation.set(PieceID, "");
+    }
+    if (Orientation == "black" || Orientation == "both") {
+      this.PieceImageURLsBlackOrientation.set(PieceID, "");
+    }
+  }
+
+  IsPieceImageDefault(PieceID, Orientation) {
+    if (typeof PieceID != "string" || typeof Orientation != "string") {
+      throw TypeError();
+    }
+    if (Orientation == "white") {
+      return !this.PieceImageURLsWhiteOrientation.has(PieceID);
+    }
+    if (Orientation == "black") {
+      return !this.PieceImageURLsBlackOrientation.has(PieceID);
+    }
+    if (Orientation == "both") {
+      return (
+        !this.PieceImageURLsWhiteOrientation.has(PieceID) &&
+        !this.PieceImageURLsBlackOrientation.has(PieceID)
+      );
+    }
+  }
+
+  GetBackgroundImages() {
+    const result = new Map([["", ""]]);
+    const original_orientation = this.ThemeDetector.Orientation;
+    const white_orientation_pieces = new Map([["", ""]]);
+    const black_orientation_pieces = new Map([["", ""]]);
+    this.ThemeDetector.SetOrientation("white");
+    const white_orientation_default_piece_theme =
+      this.ThemeDetector.GetThemes();
+    this.ThemeDetector.SetOrientation("black");
+    const black_orientation_default_piece_theme =
+      this.ThemeDetector.GetThemes();
+    this.ThemeDetector.SetOrientation(original_orientation);
+    if (this.BoardImageURL) {
+      result.set("board", this.BoardImageURL);
+    } else if (this.BoardImageURL == "") {
+      result.set("board", white_orientation_default_piece_theme.board);
+    }
+    white_orientation_default_piece_theme.pieces.forEach((value, key) => {
+      white_orientation_pieces.set(key, value);
+    });
+    black_orientation_default_piece_theme.pieces.forEach((value, key) => {
+      black_orientation_pieces.set(key, value);
+    });
+    this.PieceImageURLsWhiteOrientation.forEach((value, key) => {
+      white_orientation_pieces.set(key, value);
+    });
+    this.PieceImageURLsBlackOrientation.forEach((value, key) => {
+      black_orientation_pieces.set(key, value);
+    });
+    white_orientation_pieces.forEach((value, key) => {
+      result.set(`w${key}`, value);
+    });
+    black_orientation_pieces.forEach((value, key) => {
+      result.set(`b${key}`, value);
+    });
+    return result;
+  }
+
+  // Set all images whose URL start with data: to "set" so that these images can be kept when user changes theme to others
+  LoadFromUploadedImages() {
+    const original_orientation = this.ThemeDetector.Orientation;
+    this.ThemeDetector.SetOrientation("white");
+    const white_orientation_default_piece_theme =
+      this.ThemeDetector.GetThemes();
+    this.ThemeDetector.SetOrientation("black");
+    const black_orientation_default_piece_theme =
+      this.ThemeDetector.GetThemes();
+    this.ThemeDetector.SetOrientation(original_orientation);
+    if (white_orientation_default_piece_theme.board.startsWith("data:")) {
+      this.BoardImageURL = white_orientation_default_piece_theme.board;
+    } else {
+      this.BoardImageURL = "";
+    }
+    white_orientation_default_piece_theme.pieces.forEach((value, key) => {
+      if (value.startsWith("data:")) {
+        this.PieceImageURLsWhiteOrientation.set(key, value);
+      } else {
+        this.PieceImageURLsWhiteOrientation.delete(key);
+      }
+    });
+    black_orientation_default_piece_theme.pieces.forEach((value, key) => {
+      if (value.startsWith("data:")) {
+        this.PieceImageURLsBlackOrientation.set(key, value);
+      } else {
+        this.PieceImageURLsBlackOrientation.delete(key);
+      }
+    });
+    this.SquareAspectRatio = this.ThemeDetector.GetSquareAspectRatio();
+  }
+
+  ResetSquareAspectRatio() {
+    this.SquareAspectRatio = this.ThemeDetector.GetSquareAspectRatio();
+  }
+
+  GenerateCSS() {
+    function absolute_path_to_relative_path(url) {
+      if (typeof url != "string") {
+        return null;
+      }
+      if (url.startsWith("data:")) {
+        return url;
+      } else if (url.startsWith("blob:")) {
+        return "";
+      } else {
+        return url.replace(
+          CSSURLAbsolutePathToRelativePathMatcher,
+          "./assets/",
+        );
+      }
+    }
+    const images = this.GetBackgroundImages();
+    const piece_characters = themeutil.PieceCharacters;
+    let css = [
+      `.userdefinedboard .cg-wrap{--square-aspect-ratio:${this.SquareAspectRatio}}`,
+    ];
+    let query_selector = "";
+    let i = 0;
+    let value = images.get("board");
+    if (value) {
+      css.push(
+        `.userdefinedboard cg-board::before{background-image:url("${absolute_path_to_relative_path(value)}")}`,
+      );
+    }
+    for (i = 0; i < piece_characters.length; i++) {
+      value = images.get(`w${piece_characters[i]}`);
+      if (value) {
+        query_selector = PieceIDToChessgroundCSSSelector(
+          piece_characters[i],
+          "white",
+        );
+        css.push(
+          `${query_selector}{background-image:url("${absolute_path_to_relative_path(value)}")}`,
+        );
+      }
+    }
+    for (i = 0; i < piece_characters.length; i++) {
+      value = images.get(`b${piece_characters[i]}`);
+      if (value) {
+        query_selector = PieceIDToChessgroundCSSSelector(
+          piece_characters[i],
+          "black",
+        );
+        css.push(
+          `${query_selector}{background-image:url("${absolute_path_to_relative_path(value)}")}`,
+        );
+      }
+    }
+    return css.join("");
+  }
+}
+
+export class CustomThemeApp {
+  constructor(Container, ThemeDetector) {
+    if (
+      !(Container instanceof HTMLElement) ||
+      !(ThemeDetector instanceof themeutil.ChessgroundThemeDetector)
+    ) {
+      throw TypeError();
+    }
+    this.Container = Container;
+    this.CustomThemeHandler = new CustomTheme(ThemeDetector);
+    this.SameImageOnBothOrientation = true;
+    this._Render = this.Render.bind(this);
+  }
+
+  Render() {
+    function generate_row(
+      title,
+      bg_url,
+      onchange,
+      onreset,
+      onclear,
+      reset_disabled,
+    ) {
+      return m("div.custom-theme-row", [
+        m("p.custom-theme-title", title),
+        m("div.custom-theme-img", {
+          style: bg_url ? `background-image:url("${bg_url}");` : "",
+        }),
+        m("div.custom-theme-actions", [
+          m("input[type=file]", {
+            accept: ".png,.jpg,.jpeg,.bmp,.svg,.avif,.webp",
+            onchange: onchange,
+          }),
+          m(
+            "button.sm",
+            {
+              onclick: onreset,
+              disabled: reset_disabled,
+              title: reset_disabled
+                ? "The image is already using the image provided by current theme."
+                : "Click to reset the image to the image provided by current theme.",
+            },
+            "Reset image",
+          ),
+          m(
+            "button.sm",
+            {
+              onclick: onclear,
+              title:
+                "Click to not use any image on this piece or the board, which can reduce generated CSS file size.",
+            },
+            "Clear image",
+          ),
+        ]),
+      ]);
+    }
+    function piece_name(piece_id, orientation) {
+      if (piece_id == "*") {
+        return "Wall square";
+      }
+      const promoted = piece_id.charAt(0) == "+";
+      const letter = promoted ? piece_id.charAt(1) : piece_id.charAt(0);
+      if (!letter) {
+        return null;
+      }
+      const white = letter == letter.toUpperCase();
+      const orientation_info =
+        orientation == "white"
+          ? "Orientation: First mover"
+          : orientation == "black"
+            ? "Orientation: Second mover"
+            : "";
+      return `${promoted ? "Promoted " : ""} ${letter} piece (${white ? "First" : "Second"} mover)${orientation_info ? "\n" + orientation_info : ""}`;
+    }
+    const images = this.CustomThemeHandler.GetBackgroundImages();
+    let vnodes = [];
+    let i = 0;
+    vnodes.push(
+      m("div.custom-theme-input", [
+        m("p.custom-theme-title", "Square aspect ratio"),
+        m("input[type=number]", {
+          value: this.CustomThemeHandler.SquareAspectRatio.toFixed(3),
+          min: 0.1,
+          max: 10,
+          step: 0.001,
+          title:
+            "Change square aspect ratio here if the square's width and height of the board is different (e.g. Shogi). The value is square width ÷ square height.",
+          onchange: (e) => {
+            const value = parseFloat(e.target.value);
+            if (value && value >= 0.1 && value <= 10) {
+              this.CustomThemeHandler.SquareAspectRatio = value;
+            } else {
+              this.CustomThemeHandler.SquareAspectRatio = 1;
+            }
+          },
+        }),
+        m(
+          "button",
+          {
+            type: "button",
+            title:
+              "Click to reset aspect ratio to current theme's aspect ratio.",
+            onclick: () => {
+              this.CustomThemeHandler.ResetSquareAspectRatio();
+              this.Render();
+            },
+          },
+          "Reset",
+        ),
+      ]),
+    );
+    vnodes.push(
+      generate_row(
+        "Board image",
+        images.get("board"),
+        (e) => {
+          const selected = e.currentTarget.files[0];
+          if (selected) {
+            this.CustomThemeHandler.SetBoardImage(selected, this._Render);
+          }
+        },
+        () => {
+          this.CustomThemeHandler.UnsetBoardImage();
+          this.Render();
+        },
+        () => {
+          this.CustomThemeHandler.ClearBoardImage();
+          this.Render();
+        },
+        this.CustomThemeHandler.IsBoardImageDefault(),
+      ),
+    );
+    if (!this.SameImageOnBothOrientation) {
+      vnodes.push(
+        m("p.custom-theme-orientation", "Board orientation: First mover"),
+      );
+    }
+    const show_orientation = this.SameImageOnBothOrientation ? "" : "white";
+    for (i = 0; i < themeutil.PieceCharacters.length; i++) {
+      let piece_id = themeutil.PieceCharacters[i];
+      vnodes.push(
+        generate_row(
+          piece_name(piece_id, show_orientation),
+          images.get(`w${piece_id}`),
+          (e) => {
+            const selected = e.currentTarget.files[0];
+            if (selected) {
+              this.CustomThemeHandler.SetPieceImage(
+                piece_id,
+                this.SameImageOnBothOrientation ? "both" : "white",
+                selected,
+                this._Render,
+              );
+            }
+          },
+          () => {
+            this.CustomThemeHandler.UnsetPieceImage(
+              piece_id,
+              this.SameImageOnBothOrientation ? "both" : "white",
+            );
+            this.Render();
+          },
+          () => {
+            this.CustomThemeHandler.ClearPieceImage(
+              piece_id,
+              this.SameImageOnBothOrientation ? "both" : "white",
+            );
+            this.Render();
+          },
+          this.CustomThemeHandler.IsPieceImageDefault(
+            piece_id,
+            this.SameImageOnBothOrientation ? "both" : "white",
+          ),
+        ),
+      );
+      // console.log(images.get(`w${piece_id}`));
+    }
+    if (!this.SameImageOnBothOrientation) {
+      vnodes.push(
+        m("p.custom-theme-orientation", "Board orientation: Second mover"),
+      );
+      for (i = 0; i < themeutil.PieceCharacters.length; i++) {
+        let piece_id = themeutil.PieceCharacters[i];
+        vnodes.push(
+          generate_row(
+            piece_name(piece_id, "black"),
+            images.get(`b${piece_id}`),
+            (e) => {
+              const selected = e.currentTarget.files[0];
+              if (selected) {
+                this.CustomThemeHandler.SetPieceImage(
+                  piece_id,
+                  "black",
+                  selected,
+                  this._Render,
+                );
+              }
+            },
+            () => {
+              this.CustomThemeHandler.UnsetPieceImage(piece_id, "black");
+              this.Render();
+            },
+            () => {
+              this.CustomThemeHandler.ClearPieceImage(piece_id, "black");
+              this.Render();
+            },
+            this.CustomThemeHandler.IsPieceImageDefault(piece_id, "black"),
+          ),
+        );
+      }
+    }
+    m.render(this.Container, vnodes);
+  }
+
+  GenerateCSS() {
+    return this.CustomThemeHandler.GenerateCSS();
+  }
+
+  OnUserLoadedImages() {
+    this.CustomThemeHandler.LoadFromUploadedImages();
+    this.Render();
+  }
+}

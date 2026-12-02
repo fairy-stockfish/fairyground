@@ -8,7 +8,7 @@
 .ryoko1kanji .cg-wrap.pocket-bottom piece.pb-piece.white,
 .ryoko1kanji .cg-wrap.orientation-black piece.pb-piece.black,
 .ryoko1kanji .cg-wrap.pocket-bottom piece.pb-piece.black {
-  background-image: url("images/pieces/ryoko1kanji/wpB.svg");
+  background-image: url("images/pieces/ryoko1kanji/w+B.svg");
 }
 .ryoko1kanji .cg-wrap.orientation-white piece.g-piece.white,
 .ryoko1kanji .cg-wrap.pocket-bottom piece.g-piece.white,
@@ -32,7 +32,7 @@
 .ryoko1kanji .cg-wrap.pocket-bottom piece.pl-piece.white,
 .ryoko1kanji .cg-wrap.orientation-black piece.pl-piece.black,
 .ryoko1kanji .cg-wrap.pocket-bottom piece.pl-piece.black {
-  background-image: url("images/pieces/ryoko1kanji/wpL.svg");
+  background-image: url("images/pieces/ryoko1kanji/w+L.svg");
 }
 .ryoko1kanji .cg-wrap.orientation-white piece.n-piece.white,
 .ryoko1kanji .cg-wrap.pocket-bottom piece.n-piece.white,
@@ -44,7 +44,7 @@
 .ryoko1kanji .cg-wrap.pocket-bottom piece.pn-piece.white,
 .ryoko1kanji .cg-wrap.orientation-black piece.pn-piece.black,
 .ryoko1kanji .cg-wrap.pocket-bottom piece.pn-piece.black {
-  background-image: url("images/pieces/ryoko1kanji/wpN.svg");
+  background-image: url("images/pieces/ryoko1kanji/w+N.svg");
 }
 .ryoko1kanji .cg-wrap.orientation-white piece.p-piece.white,
 .ryoko1kanji .cg-wrap.pocket-bottom piece.p-piece.white,
@@ -56,7 +56,7 @@
 .ryoko1kanji .cg-wrap.pocket-bottom piece.pp-piece.white,
 .ryoko1kanji .cg-wrap.orientation-black piece.pp-piece.black,
 .ryoko1kanji .cg-wrap.pocket-bottom piece.pp-piece.black {
-  background-image: url("images/pieces/ryoko1kanji/wpP.svg");
+  background-image: url("images/pieces/ryoko1kanji/w+P.svg");
 }
 .ryoko1kanji .cg-wrap.orientation-white piece.r-piece.white,
 .ryoko1kanji .cg-wrap.pocket-bottom piece.r-piece.white,
@@ -68,7 +68,7 @@
 .ryoko1kanji .cg-wrap.pocket-bottom piece.pr-piece.white,
 .ryoko1kanji .cg-wrap.orientation-black piece.pr-piece.black,
 .ryoko1kanji .cg-wrap.pocket-bottom piece.pr-piece.black {
-  background-image: url("images/pieces/ryoko1kanji/wpR.svg");
+  background-image: url("images/pieces/ryoko1kanji/w+R.svg");
 }
 .ryoko1kanji .cg-wrap.orientation-white piece.s-piece.white,
 .ryoko1kanji .cg-wrap.pocket-bottom piece.s-piece.white,
@@ -80,7 +80,7 @@
 .ryoko1kanji .cg-wrap.pocket-bottom piece.ps-piece.white,
 .ryoko1kanji .cg-wrap.orientation-black piece.ps-piece.black,
 .ryoko1kanji .cg-wrap.pocket-bottom piece.ps-piece.black {
-  background-image: url("images/pieces/ryoko1kanji/wpS.svg");
+  background-image: url("images/pieces/ryoko1kanji/w+S.svg");
 }
 
 .ryoko1kanji .cg-wrap.orientation-white piece.b-piece.black,
@@ -93,7 +93,7 @@
 .ryoko1kanji .cg-wrap.pocket-top piece.pb-piece.white,
 .ryoko1kanji .cg-wrap.orientation-black piece.pb-piece.white,
 .ryoko1kanji .cg-wrap.pocket-top piece.pb-piece.black {
-  background-image: url("images/pieces/ryoko1kanji/bpB.svg");
+  background-image: url("images/pieces/ryoko1kanji/b+B.svg");
 }
 .ryoko1kanji .cg-wrap.orientation-white piece.g-piece.black,
 .ryoko1kanji .cg-wrap.pocket-top piece.g-piece.white,
@@ -117,7 +117,7 @@
 .ryoko1kanji .cg-wrap.pocket-top piece.pl-piece.white,
 .ryoko1kanji .cg-wrap.orientation-black piece.pl-piece.white,
 .ryoko1kanji .cg-wrap.pocket-top piece.pl-piece.black {
-  background-image: url("images/pieces/ryoko1kanji/bpL.svg");
+  background-image: url("images/pieces/ryoko1kanji/b+L.svg");
 }
 .ryoko1kanji .cg-wrap.orientation-white piece.n-piece.black,
 .ryoko1kanji .cg-wrap.pocket-top piece.n-piece.white,
@@ -129,7 +129,7 @@
 .ryoko1kanji .cg-wrap.pocket-top piece.pn-piece.white,
 .ryoko1kanji .cg-wrap.orientation-black piece.pn-piece.white,
 .ryoko1kanji .cg-wrap.pocket-top piece.pn-piece.black {
-  background-image: url("images/pieces/ryoko1kanji/bpN.svg");
+  background-image: url("images/pieces/ryoko1kanji/b+N.svg");
 }
 .ryoko1kanji .cg-wrap.orientation-white piece.p-piece.black,
 .ryoko1kanji .cg-wrap.pocket-top piece.p-piece.white,
@@ -141,7 +141,7 @@
 .ryoko1kanji .cg-wrap.pocket-top piece.pp-piece.white,
 .ryoko1kanji .cg-wrap.orientation-black piece.pp-piece.white,
 .ryoko1kanji .cg-wrap.pocket-top piece.pp-piece.black {
-  background-image: url("images/pieces/ryoko1kanji/bpP.svg");
+  background-image: url("images/pieces/ryoko1kanji/b+P.svg");
 }
 .ryoko1kanji .cg-wrap.orientation-white piece.r-piece.black,
 .ryoko1kanji .cg-wrap.pocket-top piece.r-piece.white,
@@ -153,7 +153,7 @@
 .ryoko1kanji .cg-wrap.pocket-top piece.pr-piece.white,
 .ryoko1kanji .cg-wrap.orientation-black piece.pr-piece.white,
 .ryoko1kanji .cg-wrap.pocket-top piece.pr-piece.black {
-  background-image: url("images/pieces/ryoko1kanji/bpR.svg");
+  background-image: url("images/pieces/ryoko1kanji/b+R.svg");
 }
 .ryoko1kanji .cg-wrap.orientation-white piece.s-piece.black,
 .ryoko1kanji .cg-wrap.pocket-top piece.s-piece.white,
@@ -165,7 +165,7 @@
 .ryoko1kanji .cg-wrap.pocket-top piece.ps-piece.white,
 .ryoko1kanji .cg-wrap.orientation-black piece.ps-piece.white,
 .ryoko1kanji .cg-wrap.pocket-top piece.ps-piece.black {
-  background-image: url("images/pieces/ryoko1kanji/bpS.svg");
+  background-image: url("images/pieces/ryoko1kanji/b+S.svg");
 }
 
 .ryoko1kanji .cg-wrap piece._-piece {

@@ -1,5 +1,5 @@
 /* Aspect ratio = width / height */
-.minishogiboard.board5x5 cg-board {
+.minishogiboard.board5x5 .cg-wrap {
   --square-aspect-ratio: 0.8666666;
 }
 
@@ -7,19 +7,4 @@
   background-image: url("images/board/minishogi/minishogi.svg");
   width: 100%;
   height: 100%;
-}
-
-.minishogiboard.board5x5 .cg-wrap.manipulable.orientation-white,
-.minishogiboard.board5x5 .cg-wrap.manipulable.orientation-black {
-  width: 433px;
-  height: 500px;
-  position: relative;
-  display: block;
-}
-
-.minishogiboard.board5x5 .cg-wrap.micro {
-  width: calc(433px * 0.5);
-  height: calc(500px * 0.5);
-  position: relative;
-  display: block;
 }

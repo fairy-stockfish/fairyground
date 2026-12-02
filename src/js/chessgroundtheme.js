@@ -1,4 +1,4 @@
-const PieceCharacters = [
+export const PieceCharacters = [
   "A",
   "B",
   "C",
@@ -243,5 +243,13 @@ export class ChessgroundThemeDetector {
       light: window.getComputedStyle(this.LightSquareInnerCoordinate).color,
       dark: window.getComputedStyle(this.DarkSquareInnerCoordinate).color,
     };
+  }
+
+  GetSquareAspectRatio() {
+    return (
+      parseFloat(
+        getComputedStyle(this.Board).getPropertyValue("--square-aspect-ratio"),
+      ) || 1
+    );
   }
 }
