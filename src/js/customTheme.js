@@ -6,6 +6,9 @@ const CSSURLAbsolutePathToRelativePathMatcher = new RegExp(
   "",
 );
 
+const transparent_background_image =
+  "data:image/svg+xml;base64,PHN2ZyB2ZXJzaW9uPSIxLjEiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgeG1sbnM6eGxpbms9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkveGxpbmsiIHZpZXdCb3g9IjAgMCAyIDIiPgo8ZyBmaWxsPSIjZmZmIj48cmVjdCB4PSIwIiB5PSIwIiB3aWR0aD0iMiIgaGVpZ2h0PSIyIi8+PC9nPjxnIGZpbGw9IiNjMGMwYzAiPjxyZWN0IHg9IjAiIHk9IjEiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiLz48cmVjdCB4PSIxIiB5PSIwIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIi8+PC9nPjwvc3ZnPg==";
+
 function PieceIDToChessgroundCSSSelector(PieceID, Orientation) {
   if (typeof PieceID != "string" || typeof Orientation != "string") {
     throw TypeError();
@@ -56,6 +59,21 @@ class CustomTheme {
     this.SquareAspectRatio = 1;
   }
 
+  ClearAll() {
+    let i = 0;
+    this.BoardImageURL = null;
+    for (i = 0; i < themeutil.PieceCharacters.length; i++) {
+      this.PieceImageURLsWhiteOrientation.set(themeutil.PieceCharacters[i], "");
+      this.PieceImageURLsBlackOrientation.set(themeutil.PieceCharacters[i], "");
+    }
+  }
+
+  ResetAll() {
+    this.BoardImageURL = "";
+    this.PieceImageURLsWhiteOrientation.clear();
+    this.PieceImageURLsBlackOrientation.clear();
+  }
+
   SetBoardImage(FileBlob, OnFinishedCallback) {
     if (
       !(FileBlob instanceof Blob) ||
@@ -87,6 +105,10 @@ class CustomTheme {
 
   IsBoardImageDefault() {
     return this.BoardImageURL == "";
+  }
+
+  IsBoardImageCleared() {
+    return this.BoardImageURL == null;
   }
 
   SetPieceImage(PieceID, Orientation, FileBlob, OnFinishedCallback) {
@@ -160,6 +182,26 @@ class CustomTheme {
         !this.PieceImageURLsBlackOrientation.has(PieceID)
       );
     }
+    return false;
+  }
+
+  IsPieceImageCleared(PieceID, Orientation) {
+    if (typeof PieceID != "string" || typeof Orientation != "string") {
+      throw TypeError();
+    }
+    if (Orientation == "white") {
+      return this.PieceImageURLsWhiteOrientation.get(PieceID) == "";
+    }
+    if (Orientation == "black") {
+      return this.PieceImageURLsBlackOrientation.get(PieceID) == "";
+    }
+    if (Orientation == "both") {
+      return (
+        this.PieceImageURLsWhiteOrientation.get(PieceID) == "" &&
+        this.PieceImageURLsBlackOrientation.get(PieceID) == ""
+      );
+    }
+    return false;
   }
 
   GetBackgroundImages() {
@@ -200,7 +242,8 @@ class CustomTheme {
     return result;
   }
 
-  // Set all images whose URL start with data: to "set" so that these images can be kept when user changes theme to others
+  // Set all images whose URL start with "data:" or "http(s):" to "set" so that these images can be kept when user changes theme to others
+  // Others URLs are considered as invalid and will change when user changes theme to others
   LoadFromUploadedImages() {
     const original_orientation = this.ThemeDetector.Orientation;
     this.ThemeDetector.SetOrientation("white");
@@ -210,20 +253,41 @@ class CustomTheme {
     const black_orientation_default_piece_theme =
       this.ThemeDetector.GetThemes();
     this.ThemeDetector.SetOrientation(original_orientation);
-    if (white_orientation_default_piece_theme.board.startsWith("data:")) {
-      this.BoardImageURL = white_orientation_default_piece_theme.board;
+    const board_url = white_orientation_default_piece_theme.board;
+    if (
+      board_url.startsWith("data:") ||
+      board_url.startsWith("http:") ||
+      board_url.startsWith("https:")
+    ) {
+      this.BoardImageURL = board_url;
+    } else if (board_url == "") {
+      this.BoardImageURL = null;
     } else {
       this.BoardImageURL = "";
     }
+    this.PieceImageURLsWhiteOrientation.clear();
     white_orientation_default_piece_theme.pieces.forEach((value, key) => {
-      if (value.startsWith("data:")) {
+      if (value == "") {
+        this.PieceImageURLsWhiteOrientation.set(key, "");
+      } else if (
+        value.startsWith("data:") ||
+        value.startsWith("http:") ||
+        value.startsWith("https:")
+      ) {
         this.PieceImageURLsWhiteOrientation.set(key, value);
       } else {
         this.PieceImageURLsWhiteOrientation.delete(key);
       }
     });
+    this.PieceImageURLsBlackOrientation.clear();
     black_orientation_default_piece_theme.pieces.forEach((value, key) => {
-      if (value.startsWith("data:")) {
+      if (value == "") {
+        this.PieceImageURLsBlackOrientation.set(key, "");
+      } else if (
+        value.startsWith("data:") ||
+        value.startsWith("http:") ||
+        value.startsWith("https:")
+      ) {
         this.PieceImageURLsBlackOrientation.set(key, value);
       } else {
         this.PieceImageURLsBlackOrientation.delete(key);
@@ -315,11 +379,14 @@ export class CustomThemeApp {
       onreset,
       onclear,
       reset_disabled,
+      clear_disabled,
     ) {
       return m("div.custom-theme-row", [
         m("p.custom-theme-title", title),
         m("div.custom-theme-img", {
-          style: bg_url ? `background-image:url("${bg_url}");` : "",
+          style: bg_url
+            ? `background-image:url("${bg_url}"),url("${transparent_background_image}");`
+            : "",
         }),
         m("div.custom-theme-actions", [
           m("input[type=file]", {
@@ -332,8 +399,8 @@ export class CustomThemeApp {
               onclick: onreset,
               disabled: reset_disabled,
               title: reset_disabled
-                ? "The image is already using the image provided by current theme."
-                : "Click to reset the image to the image provided by current theme.",
+                ? "The image is already using the image provided by current theme. Images will change when you change board or piece theme."
+                : "Click to reset the image to the image provided by current theme. Images will change when you change board or piece theme.",
             },
             "Reset image",
           ),
@@ -341,8 +408,10 @@ export class CustomThemeApp {
             "button.sm",
             {
               onclick: onclear,
-              title:
-                "Click to not use any image on this piece or the board, which can reduce generated CSS file size.",
+              disabled: clear_disabled,
+              title: clear_disabled
+                ? "The image is already cleared."
+                : "Click to not use any image on this piece or the board, which can reduce generated CSS file size.",
             },
             "Clear image",
           ),
@@ -365,11 +434,41 @@ export class CustomThemeApp {
           : orientation == "black"
             ? "Orientation: Second mover"
             : "";
-      return `${promoted ? "Promoted " : ""} ${letter} piece (${white ? "First" : "Second"} mover)${orientation_info ? "\n" + orientation_info : ""}`;
+      return `${promoted ? "Promoted" : ""} ${letter} piece (${white ? "First" : "Second"} mover)${orientation_info ? "\n" + orientation_info : ""}`;
     }
     const images = this.CustomThemeHandler.GetBackgroundImages();
     let vnodes = [];
     let i = 0;
+    vnodes.push(
+      m("div.custom-theme-input", [
+        m("p.custom-theme-title", "Batch image operation"),
+        m(
+          "button.danger",
+          {
+            type: "button",
+            title:
+              "Click to reset all images to the images provided by the current theme. Images will change when you change board or piece theme.",
+            onclick: () => {
+              this.CustomThemeHandler.ResetAll();
+              this.Render();
+            },
+          },
+          "Reset all",
+        ),
+        m(
+          "button.danger",
+          {
+            type: "button",
+            title: "Click to clear all images.",
+            onclick: () => {
+              this.CustomThemeHandler.ClearAll();
+              this.Render();
+            },
+          },
+          "Clear all",
+        ),
+      ]),
+    );
     vnodes.push(
       m("div.custom-theme-input", [
         m("p.custom-theme-title", "Square aspect ratio"),
@@ -423,6 +522,7 @@ export class CustomThemeApp {
           this.Render();
         },
         this.CustomThemeHandler.IsBoardImageDefault(),
+        this.CustomThemeHandler.IsBoardImageCleared(),
       ),
     );
     if (!this.SameImageOnBothOrientation) {
@@ -466,6 +566,10 @@ export class CustomThemeApp {
             piece_id,
             this.SameImageOnBothOrientation ? "both" : "white",
           ),
+          this.CustomThemeHandler.IsPieceImageCleared(
+            piece_id,
+            this.SameImageOnBothOrientation ? "both" : "white",
+          ),
         ),
       );
       // console.log(images.get(`w${piece_id}`));
@@ -500,6 +604,7 @@ export class CustomThemeApp {
               this.Render();
             },
             this.CustomThemeHandler.IsPieceImageDefault(piece_id, "black"),
+            this.CustomThemeHandler.IsPieceImageCleared(piece_id, "black"),
           ),
         );
       }

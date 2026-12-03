@@ -3105,8 +3105,7 @@ div.popup textarea {
   width: 100%;
   display: flex;
   flex-direction: row;
-  flex-wrap: nowrap;
-  overflow-x: hidden;
+  flex-wrap: wrap;
   min-height: 50px;
   gap: 6px;
   padding-top: 6px;
@@ -3119,10 +3118,13 @@ div.popup textarea {
 
 #customtheme-table .custom-theme-img {
   width: 150px;
-  background-position: center;
-  background-repeat: no-repeat;
-  background-size: cover;
+  background-position:
+    center,
+    0 0;
+  background-repeat: no-repeat, repeat;
+  background-size: cover, 20px;
   background-color: transparent;
+  background-blend-mode: normal;
   height: 150px;
 }
 

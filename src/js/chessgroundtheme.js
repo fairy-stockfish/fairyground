@@ -132,6 +132,7 @@ export class ChessgroundThemeDetector {
     this.ChessgroundWrapper = document.createElement("div");
     this.ChessgroundWrapper.classList.add("cg-wrap");
     this.ChessgroundWrapper.classList.add("orientation-white");
+    this.ChessgroundWrapper.classList.add("theme-detector");
     this.Orientation = "white";
     this.Board = document.createElement("cg-board");
     let coordinategroup = document.createElement("coords");

@@ -4940,18 +4940,18 @@ const App = () => {
     MoverRound,
     RemainingTime,
     FormattedRemainingTime,
-    IsInTimoutMargin,
+    IsInTimeoutMargin,
   ) => {
-    const whitetimelabel = document.getElementById("whitetime");
-    const blacktimelabel = document.getElementById("blacktime");
     if (MoverRound == 0) {
+      const whitetimelabel = document.getElementById("whitetime");
       whitetimelabel.textContent = FormattedRemainingTime;
-      if (IsInTimoutMargin) {
+      if (IsInTimeoutMargin) {
         whitetimelabel.classList.add("time-exceeded");
       }
     } else {
+      const blacktimelabel = document.getElementById("blacktime");
       blacktimelabel.textContent = FormattedRemainingTime;
-      if (IsInTimoutMargin) {
+      if (IsInTimeoutMargin) {
         blacktimelabel.classList.add("time-exceeded");
       }
     }
@@ -5149,7 +5149,6 @@ const App = () => {
     //   }`,
     // );
     console.log("Go!");
-    previous_reality_time = -1;
     document.getElementById("set").click();
   };
 
@@ -5890,7 +5889,7 @@ const App = () => {
             const result = e.target.result;
             if (typeof result == "string") {
               text.push(
-                `.userdefined .cg-wrap piece.${letter}-piece.${color}{background-image:url("${result}")}`,
+                `.userdefined .cg-wrap piece.${letter}-piece.${color}{background-image:url("${result}") !important}`,
               );
               loaded_count++;
               console.log(`${loaded_count} / ${total_count}`, result, text);
@@ -8244,10 +8243,16 @@ const App = () => {
             ? [icon("cpu", 16), m("span", "Analyze")]
             : [icon("stop", 16), m("span", "End game")],
         ),
-        m("a.btn.ghost.text", { href: "./resources.html", target: "_self" }, [
-          icon("book", 16),
-          "Resources",
-        ]),
+        m(
+          "a.btn.ghost.text",
+          {
+            href: "./resources.html",
+            target: "_self",
+            title:
+              "Forums, websites and documents about Fairy-Stockfish and chess variants.",
+          },
+          [icon("book", 16), "Resources"],
+        ),
         m(
           "a.btn.ghost.iconbtn",
           {
@@ -11989,7 +11994,9 @@ const App = () => {
                       );
                       changePieceSet(
                         dropdown[
-                          (dropdown.selectedIndex + 1) % (dropdown.length - 1)
+                          dropdown.selectedIndex >= dropdown.length - 2
+                            ? 0
+                            : dropdown.selectedIndex + 1
                         ].value,
                         true,
                       );
@@ -12027,7 +12034,9 @@ const App = () => {
                       );
                       changeBoardSet(
                         dropdown[
-                          (dropdown.selectedIndex + 1) % (dropdown.length - 1)
+                          dropdown.selectedIndex >= dropdown.length - 2
+                            ? 0
+                            : dropdown.selectedIndex + 1
                         ].value,
                         true,
                       );
@@ -12091,6 +12100,7 @@ const App = () => {
                 {
                   type: "button",
                   disabled: !is_ready,
+                  title: "Click to customize piece and board images.",
                   onclick: () => {
                     settings_open = false;
                     document
