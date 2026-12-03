@@ -116,6 +116,168 @@ function IsImageURLValid(ImageURL) {
   return ImageURL.length > 0;
 }
 
+function DrawMarkersOnBoard(
+  CanvasContext2D,
+  FlipBoard,
+  BoardWidth,
+  BoardHeight,
+  SquarePixelWidth,
+  SquarePixelHeight,
+  BoardStartX,
+  BoardStartY,
+  StrokeMarkers,
+  ArrowMarkers,
+) {
+  if (
+    !(CanvasContext2D instanceof CanvasRenderingContext2D) ||
+    typeof FlipBoard != "boolean" ||
+    typeof BoardWidth != "number" ||
+    typeof BoardHeight != "number" ||
+    typeof SquarePixelWidth != "number" ||
+    typeof SquarePixelHeight != "number" ||
+    typeof BoardStartX != "number" ||
+    typeof BoardStartY != "number" ||
+    typeof StrokeMarkers != "string" ||
+    typeof ArrowMarkers != "string"
+  ) {
+    throw TypeError();
+  }
+  const markers = boardutil.ParseBoardMarkers(StrokeMarkers, ArrowMarkers);
+  const scale_ratio = SquarePixelHeight / SquarePixelWidth;
+  const scale_ratio_inv = SquarePixelWidth / SquarePixelHeight;
+  let i = 0,
+    j = 0;
+  let x = 0,
+    y = 0,
+    x2 = 0,
+    y2 = 0;
+  let index_x = 0,
+    index_y = 0;
+  CanvasContext2D.globalAlpha = 0.6;
+  for (i = 0; i < markers.strokes.length; i++) {
+    index_x = FlipBoard
+      ? BoardWidth - 1 - markers.strokes[i].pos_x
+      : markers.strokes[i].pos_x;
+    index_y = FlipBoard
+      ? BoardHeight - 1 - markers.strokes[i].pos_y
+      : markers.strokes[i].pos_y;
+    x = BoardStartX + (index_x + 0.5) * SquarePixelWidth;
+    y = BoardStartY + (BoardHeight - 1 - index_y + 0.5) * SquarePixelHeight;
+    CanvasContext2D.strokeStyle = markers.strokes[i].color;
+    CanvasContext2D.lineWidth = SquarePixelWidth * 0.06;
+    CanvasContext2D.setTransform(1, 0, 0, scale_ratio, 0, 0);
+    CanvasContext2D.beginPath();
+    CanvasContext2D.arc(
+      x,
+      y * scale_ratio_inv,
+      SquarePixelWidth * 0.94 * 0.5,
+      0,
+      2 * Math.PI,
+    );
+    CanvasContext2D.stroke();
+    CanvasContext2D.setTransform(1, 0, 0, 1, 0, 0);
+    CanvasContext2D.strokeStyle = "";
+    CanvasContext2D.lineWidth = "";
+  }
+  const arrow_line_half_width =
+    ((SquarePixelWidth + SquarePixelHeight) / 2) * 0.08;
+  let A = 0;
+  let B = 0;
+  let C = 0;
+  let normal_vector_length = 0;
+  let normalized_normal_vector_x = 0;
+  let normalized_normal_vector_y = 0;
+  let directional_vector_length = 0;
+  let directional_normal_vector_x = 0;
+  let directional_normal_vector_y = 0;
+  let points_x = [];
+  let points_y = [];
+  for (i = 0; i < markers.arrows.length; i++) {
+    index_x = FlipBoard
+      ? BoardWidth - 1 - markers.arrows[i].start_pos_x
+      : markers.arrows[i].start_pos_x;
+    index_y = FlipBoard
+      ? BoardHeight - 1 - markers.arrows[i].start_pos_y
+      : markers.arrows[i].start_pos_y;
+    x = BoardStartX + (index_x + 0.5) * SquarePixelWidth;
+    y = BoardStartY + (BoardHeight - 1 - index_y + 0.5) * SquarePixelHeight;
+    index_x = FlipBoard
+      ? BoardWidth - 1 - markers.arrows[i].end_pos_x
+      : markers.arrows[i].end_pos_x;
+    index_y = FlipBoard
+      ? BoardHeight - 1 - markers.arrows[i].end_pos_y
+      : markers.arrows[i].end_pos_y;
+    x2 = BoardStartX + (index_x + 0.5) * SquarePixelWidth;
+    y2 = BoardStartY + (BoardHeight - 1 - index_y + 0.5) * SquarePixelHeight;
+    A = y2 - y;
+    B = x - x2;
+    C = x2 * y - x * y2;
+    directional_vector_length = normal_vector_length = Math.sqrt(A * A + B * B);
+    normalized_normal_vector_x = A / normal_vector_length;
+    normalized_normal_vector_y = B / normal_vector_length;
+    directional_normal_vector_x = -B / directional_vector_length;
+    directional_normal_vector_y = A / normal_vector_length;
+    points_x = [];
+    points_y = [];
+    points_x.push(x + normalized_normal_vector_x * arrow_line_half_width);
+    points_y.push(y + normalized_normal_vector_y * arrow_line_half_width);
+    points_x.push(
+      x2 +
+        normalized_normal_vector_x * arrow_line_half_width -
+        directional_normal_vector_x * 6 * arrow_line_half_width,
+    );
+    points_y.push(
+      y2 +
+        normalized_normal_vector_y * arrow_line_half_width -
+        directional_normal_vector_y * 6 * arrow_line_half_width,
+    );
+    points_x.push(
+      x2 +
+        normalized_normal_vector_x * 4 * arrow_line_half_width -
+        directional_normal_vector_x * 6 * arrow_line_half_width,
+    );
+    points_y.push(
+      y2 +
+        normalized_normal_vector_y * 4 * arrow_line_half_width -
+        directional_normal_vector_y * 6 * arrow_line_half_width,
+    );
+    points_x.push(x2);
+    points_y.push(y2);
+    points_x.push(
+      x2 -
+        normalized_normal_vector_x * 4 * arrow_line_half_width -
+        directional_normal_vector_x * 6 * arrow_line_half_width,
+    );
+    points_y.push(
+      y2 -
+        normalized_normal_vector_y * 4 * arrow_line_half_width -
+        directional_normal_vector_y * 6 * arrow_line_half_width,
+    );
+    points_x.push(
+      x2 -
+        normalized_normal_vector_x * arrow_line_half_width -
+        directional_normal_vector_x * 6 * arrow_line_half_width,
+    );
+    points_y.push(
+      y2 -
+        normalized_normal_vector_y * arrow_line_half_width -
+        directional_normal_vector_y * 6 * arrow_line_half_width,
+    );
+    points_x.push(x - normalized_normal_vector_x * arrow_line_half_width);
+    points_y.push(y - normalized_normal_vector_y * arrow_line_half_width);
+    CanvasContext2D.fillStyle = markers.arrows[i].color;
+    CanvasContext2D.beginPath();
+    CanvasContext2D.moveTo(points_x[0], points_y[0]);
+    for (j = 1; j < 7; j++) {
+      CanvasContext2D.lineTo(points_x[j], points_y[j]);
+    }
+    CanvasContext2D.closePath();
+    CanvasContext2D.fill();
+    CanvasContext2D.fillStyle = "";
+  }
+  CanvasContext2D.globalAlpha = 1;
+}
+
 function DrawCoordinatesOnBoard(
   CanvasContext2D,
   FlipBoard,
@@ -449,6 +611,8 @@ export function GenerateBoardImage(
   CoordinateNotation,
   LightSquareCoordinateColor,
   DarkSquareCoordinateColor,
+  BoardMarkerStrokes,
+  BoardMarkerArrows,
   ShowPlayerInformation,
   FirstPlayerName,
   SecondPlayerName,
@@ -472,6 +636,8 @@ export function GenerateBoardImage(
     typeof CoordinateNotation != "number" ||
     typeof LightSquareCoordinateColor != "string" ||
     typeof DarkSquareCoordinateColor != "string" ||
+    typeof BoardMarkerStrokes != "string" ||
+    typeof BoardMarkerArrows != "string" ||
     typeof ShowPlayerInformation != "boolean" ||
     typeof FirstPlayerName != "string" ||
     typeof SecondPlayerName != "string" ||
@@ -523,6 +689,8 @@ export function GenerateBoardImage(
     BoardHeight + (HasPocket ? 2 : 0) + (ShowPlayerInformation ? 2 : 0);
   let squarepixelwidth = ImageWidth / displaywidth;
   let squarepixelheight = ImageHeight / displayheight;
+  let boardpixelwidth = squarepixelwidth * BoardWidth;
+  let boardpixelheight = squarepixelheight * BoardHeight;
   let noflipboard = Orientation == "white";
   let checkedsquarescoordinate = [];
   let boardYoffset =
@@ -546,15 +714,30 @@ export function GenerateBoardImage(
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
 
-  //Board
+  // Markers on board, draw after everything else completes
+  const draw_markers = (canvas) => {
+    DrawMarkersOnBoard(
+      ctx,
+      !noflipboard,
+      BoardWidth,
+      BoardHeight,
+      squarepixelwidth,
+      squarepixelheight,
+      0,
+      boardYoffset,
+      BoardMarkerStrokes,
+      BoardMarkerArrows,
+    );
+    OnFinishedCallback(canvas);
+  };
+
+  // Board
   const boardimg = new Image();
   boardimg.onload = () => {
     let i = 0,
       j = 0;
     let pieceitem;
     let piecechar;
-    let boardpixelwidth = squarepixelwidth * BoardWidth;
-    let boardpixelheight = squarepixelheight * BoardHeight;
     if (!noflipboard) {
       ctx.translate(boardpixelwidth / 2, boardYoffset + boardpixelheight / 2);
       ctx.rotate(Math.PI);
@@ -564,7 +747,7 @@ export function GenerateBoardImage(
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
 
-    //Board Coordinates
+    // Board Coordinates
     DrawCoordinatesOnBoard(
       ctx,
       !noflipboard,
@@ -579,7 +762,7 @@ export function GenerateBoardImage(
       CoordinateNotation,
     );
 
-    //Pieces On Board
+    // Pieces On Board
     for (i = 0; i < BoardWidth; i++) {
       for (j = 0; j < BoardHeight; j++) {
         pieceitem = pieces[j * BoardWidth + i];
@@ -629,14 +812,14 @@ export function GenerateBoardImage(
                 );
                 drawnelementcount++;
                 if (drawnelementcount >= totalcount) {
-                  OnFinishedCallback(canvas);
+                  draw_markers(canvas);
                 }
               };
               pieceimg.src = imgurl;
             } else {
               drawnelementcount++;
               if (drawnelementcount >= totalcount) {
-                OnFinishedCallback(canvas);
+                draw_markers(canvas);
               }
             }
           })(
@@ -683,14 +866,14 @@ export function GenerateBoardImage(
                 );
                 drawnelementcount++;
                 if (drawnelementcount >= totalcount) {
-                  OnFinishedCallback(canvas);
+                  draw_markers(canvas);
                 }
               };
               pieceimg.src = imgurl;
             } else {
               drawnelementcount++;
               if (drawnelementcount >= totalcount) {
-                OnFinishedCallback(canvas);
+                draw_markers(canvas);
               }
             }
           })(
@@ -706,7 +889,7 @@ export function GenerateBoardImage(
   };
   boardimg.src = BoardImageURL;
 
-  //Pocket
+  // Pocket
   if (HasPocket) {
     let piecechar;
     if (noflipboard) {
@@ -750,14 +933,14 @@ export function GenerateBoardImage(
               ctx.font = "";
               drawnelementcount++;
               if (drawnelementcount >= totalcount) {
-                OnFinishedCallback(canvas);
+                draw_markers(canvas);
               }
             };
             pieceimg.src = imgurl;
           } else {
             drawnelementcount++;
             if (drawnelementcount >= totalcount) {
-              OnFinishedCallback(canvas);
+              draw_markers(canvas);
             }
           }
         })(
@@ -806,14 +989,14 @@ export function GenerateBoardImage(
               ctx.font = "";
               drawnelementcount++;
               if (drawnelementcount >= totalcount) {
-                OnFinishedCallback(canvas);
+                draw_markers(canvas);
               }
             };
             pieceimg.src = imgurl;
           } else {
             drawnelementcount++;
             if (drawnelementcount >= totalcount) {
-              OnFinishedCallback(canvas);
+              draw_markers(canvas);
             }
           }
         })(
@@ -863,14 +1046,14 @@ export function GenerateBoardImage(
               ctx.font = "";
               drawnelementcount++;
               if (drawnelementcount >= totalcount) {
-                OnFinishedCallback(canvas);
+                draw_markers(canvas);
               }
             };
             pieceimg.src = imgurl;
           } else {
             drawnelementcount++;
             if (drawnelementcount >= totalcount) {
-              OnFinishedCallback(canvas);
+              draw_markers(canvas);
             }
           }
         })(
@@ -919,14 +1102,14 @@ export function GenerateBoardImage(
               ctx.font = "";
               drawnelementcount++;
               if (drawnelementcount >= totalcount) {
-                OnFinishedCallback(canvas);
+                draw_markers(canvas);
               }
             };
             pieceimg.src = imgurl;
           } else {
             drawnelementcount++;
             if (drawnelementcount >= totalcount) {
-              OnFinishedCallback(canvas);
+              draw_markers(canvas);
             }
           }
         })(
@@ -938,7 +1121,7 @@ export function GenerateBoardImage(
     }
   }
 
-  //Player information
+  // Player information
   if (ShowPlayerInformation) {
     let namefontsize = 0.3 * squarepixelheight;
     ctx.fillStyle = "#f0f8ff";
@@ -1019,14 +1202,14 @@ export function GenerateBoardImage(
         }
         drawnelementcount++;
         if (drawnelementcount >= totalcount) {
-          OnFinishedCallback(canvas);
+          draw_markers(canvas);
         }
       };
       pieceimg.src = imgurl;
     } else {
       drawnelementcount++;
       if (drawnelementcount >= totalcount) {
-        OnFinishedCallback(canvas);
+        draw_markers(canvas);
       }
     }
     imgurl = PieceImageURLMap.get(SecondPlayerRepresentativePiece);
@@ -1046,14 +1229,14 @@ export function GenerateBoardImage(
         }
         drawnelementcount++;
         if (drawnelementcount >= totalcount) {
-          OnFinishedCallback(canvas);
+          draw_markers(canvas);
         }
       };
       pieceimg.src = imgurl;
     } else {
       drawnelementcount++;
       if (drawnelementcount >= totalcount) {
-        OnFinishedCallback(canvas);
+        draw_markers(canvas);
       }
     }
   }

@@ -250,3 +250,110 @@ export function CoordinateListIncludes(CoordinateList, X, Y) {
   }
   return false;
 }
+
+// BoardMarkerStrokes = [%csl ...] in PGN text after move
+// BoardMarkerArrows = [%cal ...] in PGN text after move
+export function ParseBoardMarkers(BoardMarkerStrokes, BoardMarkerArrows) {
+  if (
+    typeof BoardMarkerStrokes != "string" ||
+    typeof BoardMarkerArrows != "string"
+  ) {
+    throw TypeError();
+  }
+  function new_stroke() {
+    return {
+      color: "",
+      pos_x: 0,
+      pos_y: 0,
+    };
+  }
+  function new_arrow() {
+    return {
+      color: "",
+      start_pos_x: 0,
+      start_pos_y: 0,
+      end_pos_x: 0,
+      end_pos_y: 0,
+    };
+  }
+  function file_to_number(file) {
+    if (typeof file == "string") {
+      return file.charCodeAt(0) - 97;
+    }
+    return -1;
+  }
+  const strokes = BoardMarkerStrokes.split(",");
+  const arrows = BoardMarkerArrows.split(",");
+  const result = {
+    strokes: [new_stroke()],
+    arrows: [new_arrow()],
+  };
+  const file_matcher = new RegExp("[a-z]", "");
+  const rank_matcher = new RegExp("[0-9]+", "");
+  const square_matcher = new RegExp("[a-z][0-9]+", "g");
+  let i = 0;
+  let item = "";
+  let object;
+  let match_result;
+  result.strokes.pop();
+  result.arrows.pop();
+  for (i = 0; i < strokes.length; i++) {
+    item = strokes[i].trim();
+    if (item == "") {
+      continue;
+    }
+    object = new_stroke();
+    if (item[0] == "R") {
+      object.color = "#882020";
+    } else if (item[0] == "Y") {
+      object.color = "#e68f00";
+    } else if (item[0] == "B") {
+      object.color = "#003088";
+    } else if (item[0] == "G") {
+      object.color = "#15781b";
+    } else if (item[0] == "W") {
+      object.color = "#ffffff";
+    } else {
+      object.color = "#000000";
+    }
+    item = item.substring(1);
+    match_result = item.match(square_matcher);
+    if (match_result && match_result.length == 1) {
+      object.pos_x = file_to_number(match_result[0].match(file_matcher)[0]);
+      object.pos_y = parseInt(match_result[0].match(rank_matcher)[0]) - 1;
+      result.strokes.push(object);
+    }
+  }
+  for (i = 0; i < arrows.length; i++) {
+    item = arrows[i].trim();
+    if (item == "") {
+      continue;
+    }
+    object = new_arrow();
+    if (item[0] == "R") {
+      object.color = "#882020";
+    } else if (item[0] == "Y") {
+      object.color = "#e68f00";
+    } else if (item[0] == "B") {
+      object.color = "#003088";
+    } else if (item[0] == "G") {
+      object.color = "#15781b";
+    } else if (item[0] == "W") {
+      object.color = "#ffffff";
+    } else {
+      object.color = "#000000";
+    }
+    item = item.substring(1);
+    match_result = item.match(square_matcher);
+    if (match_result && match_result.length == 2) {
+      object.start_pos_x = file_to_number(
+        match_result[0].match(file_matcher)[0],
+      );
+      object.start_pos_y = parseInt(match_result[0].match(rank_matcher)[0]) - 1;
+      object.end_pos_x = file_to_number(match_result[1].match(file_matcher)[0]);
+      object.end_pos_y = parseInt(match_result[1].match(rank_matcher)[0]) - 1;
+      result.arrows.push(object);
+    }
+  }
+  return result;
+}

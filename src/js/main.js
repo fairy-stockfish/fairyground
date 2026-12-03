@@ -14520,12 +14520,20 @@ function initBoard(variant) {
   );
   chessgroundMini.startingfen = undefined;
   chessgroundMini.moves = undefined;
-  chessground.state.drawable.brushes.black = {
-    key: "black",
-    color: "#000000",
-    opacity: 1,
-    lineWidth: 10,
-  };
+  chessground.state.drawable.brushes.black =
+    chessground_mini.state.drawable.brushes.black = {
+      key: "k",
+      color: "#000000",
+      opacity: 1,
+      lineWidth: 10,
+    };
+  chessground.state.drawable.brushes.white =
+    chessground_mini.state.drawable.brushes.white = {
+      key: "w",
+      color: "#ffffff",
+      opacity: 1,
+      lineWidth: 10,
+    };
 
   if (pocketRoles === undefined) {
     pocketTopEl.classList.add("no-inital-pocket-piece");
@@ -14951,6 +14959,7 @@ function getWallSquarePosition() {
 }
 
 function parseBoardMarkers(boardmarkers, movercolor) {
+  const square_matcher = new RegExp("[a-z][0-9]+", "g");
   let notes = boardmarkers.split(",");
   let i = 0;
   let color = "";
@@ -14960,6 +14969,7 @@ function parseBoardMarkers(boardmarkers, movercolor) {
   let colors = [];
   let notepositions = [];
   let moveturn = movercolor == "white";
+  let match_result;
   for (i = 0; i < notes.length; i++) {
     note = notes[i].trim();
     if (note == "") {
@@ -14973,6 +14983,10 @@ function parseBoardMarkers(boardmarkers, movercolor) {
       color = "red";
     } else if (note[0] == "B") {
       color = "blue";
+    } else if (note[0] == "K") {
+      color = "black";
+    } else if (note[0] == "W") {
+      color = "white";
     } else {
       continue;
     }
@@ -14980,9 +14994,10 @@ function parseBoardMarkers(boardmarkers, movercolor) {
     moveturns.push(moveturn);
     colors.push(color);
     notepositions.push("TopRight");
-    if (note.match(/[a-z][0-9]+/g).length == 1) {
-      moves.push("@" + note);
-    } else {
+    match_result = note.match(square_matcher);
+    if (match_result.length == 1) {
+      moves.push(`@${note}`);
+    } else if (match_result.length == 2) {
       moves.push(note);
     }
   }
@@ -15444,6 +15459,13 @@ function GenerateBoardImage(
   let notation = dropdownBoardCoordinate.selectedIndex;
   let whitename = "?";
   let blackname = "?";
+  let arrow_markers = [];
+  let stroke_markers = [];
+  gametree.ForEachMoveUntilMove(gametree.CurrentMove, (move) => {
+    const parsed_text = moveutil.ParseTextActions(move.TextAfter);
+    arrow_markers.push(parsed_text.get("cal") || "");
+    stroke_markers.push(parsed_text.get("csl") || "");
+  });
   whitename = gametree.GameHeaders.get("White") || whitename;
   blackname = gametree.GameHeaders.get("Black") || blackname;
   if (GenerationMode == "current") {
@@ -15485,6 +15507,8 @@ function GenerateBoardImage(
       notation,
       coordcolors.dark,
       coordcolors.light,
+      stroke_markers[stroke_markers.length - 1],
+      arrow_markers[arrow_markers.length - 1],
       checkboxShowPlayerInformation.checked,
       whitename,
       blackname,
@@ -15564,6 +15588,8 @@ function GenerateBoardImage(
           notation,
           coordcolors.dark,
           coordcolors.light,
+          stroke_markers[index],
+          arrow_markers[index],
           checkboxShowPlayerInformation.checked,
           whitename,
           blackname,
