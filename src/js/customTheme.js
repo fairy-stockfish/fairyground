@@ -1,5 +1,6 @@
 const m = require("mithril");
 import * as themeutil from "./chessgroundtheme.js";
+import * as colorutil from "./colorUtil.js";
 
 const CSSURLAbsolutePathToRelativePathMatcher = new RegExp(
   ".*?\\/assets\\/",
@@ -57,6 +58,8 @@ class CustomTheme {
     this.BoardImageURL = "";
     this.ThemeDetector = ThemeDetector;
     this.SquareAspectRatio = 1;
+    this.LightSquareColor = "";
+    this.DarkSquareColor = "";
   }
 
   ClearAll() {
@@ -109,6 +112,28 @@ class CustomTheme {
 
   IsBoardImageCleared() {
     return this.BoardImageURL == null;
+  }
+
+  GetBoardImageAspectRatio(OnFinishedCallback) {
+    if (typeof OnFinishedCallback != "function") {
+      throw TypeError();
+    }
+    const theme = this.ThemeDetector.GetThemes();
+    const img = new Image();
+    img.onload = () => {
+      OnFinishedCallback(
+        ((img.naturalWidth / img.naturalHeight) *
+          this.ThemeDetector.BoardHeight) /
+          this.ThemeDetector.BoardWidth,
+      );
+    };
+    if (this.BoardImageURL) {
+      img.src = this.BoardImageURL;
+    } else if (this.BoardImageURL == "") {
+      img.src = theme.board;
+    } else {
+      OnFinishedCallback(null);
+    }
   }
 
   SetPieceImage(PieceID, Orientation, FileBlob, OnFinishedCallback) {
@@ -204,7 +229,7 @@ class CustomTheme {
     return false;
   }
 
-  GetBackgroundImages() {
+  ComputeStyle() {
     const result = new Map([["", ""]]);
     const original_orientation = this.ThemeDetector.Orientation;
     const white_orientation_pieces = new Map([["", ""]]);
@@ -216,6 +241,7 @@ class CustomTheme {
     const black_orientation_default_piece_theme =
       this.ThemeDetector.GetThemes();
     this.ThemeDetector.SetOrientation(original_orientation);
+    const square_colors = this.ThemeDetector.GetInnerCoordinateColor();
     if (this.BoardImageURL) {
       result.set("board", this.BoardImageURL);
     } else if (this.BoardImageURL == "") {
@@ -239,12 +265,22 @@ class CustomTheme {
     black_orientation_pieces.forEach((value, key) => {
       result.set(`b${key}`, value);
     });
+    if (this.LightSquareColor) {
+      result.set("light", this.LightSquareColor);
+    } else {
+      result.set("light", colorutil.CSSColorToHex(square_colors.light));
+    }
+    if (this.DarkSquareColor) {
+      result.set("dark", this.DarkSquareColor);
+    } else {
+      result.set("dark", colorutil.CSSColorToHex(square_colors.dark));
+    }
     return result;
   }
 
   // Set all images whose URL start with "data:" or "http(s):" to "set" so that these images can be kept when user changes theme to others
   // Others URLs are considered as invalid and will change when user changes theme to others
-  LoadFromUploadedImages() {
+  LoadFromUploadedStyles() {
     const original_orientation = this.ThemeDetector.Orientation;
     this.ThemeDetector.SetOrientation("white");
     const white_orientation_default_piece_theme =
@@ -294,6 +330,9 @@ class CustomTheme {
       }
     });
     this.SquareAspectRatio = this.ThemeDetector.GetSquareAspectRatio();
+    const square_colors = this.ThemeDetector.GetInnerCoordinateColor();
+    this.LightSquareColor = colorutil.CSSColorToHex(square_colors.light);
+    this.DarkSquareColor = colorutil.CSSColorToHex(square_colors.dark);
   }
 
   ResetSquareAspectRatio() {
@@ -316,21 +355,22 @@ class CustomTheme {
         );
       }
     }
-    const images = this.GetBackgroundImages();
+    const style = this.ComputeStyle();
     const piece_characters = themeutil.PieceCharacters;
     let css = [
+      `.userdefinedboard{--dark-square-color:${style.get("dark")};--light-square-color:${style.get("light")}}`,
       `.userdefinedboard .cg-wrap{--square-aspect-ratio:${this.SquareAspectRatio}}`,
     ];
     let query_selector = "";
     let i = 0;
-    let value = images.get("board");
+    let value = style.get("board");
     if (value) {
       css.push(
         `.userdefinedboard cg-board::before{background-image:url("${absolute_path_to_relative_path(value)}")}`,
       );
     }
     for (i = 0; i < piece_characters.length; i++) {
-      value = images.get(`w${piece_characters[i]}`);
+      value = style.get(`w${piece_characters[i]}`);
       if (value) {
         query_selector = PieceIDToChessgroundCSSSelector(
           piece_characters[i],
@@ -342,7 +382,7 @@ class CustomTheme {
       }
     }
     for (i = 0; i < piece_characters.length; i++) {
-      value = images.get(`b${piece_characters[i]}`);
+      value = style.get(`b${piece_characters[i]}`);
       if (value) {
         query_selector = PieceIDToChessgroundCSSSelector(
           piece_characters[i],
@@ -418,6 +458,27 @@ export class CustomThemeApp {
         ]),
       ]);
     }
+    function generate_color_selection_row(title, color_hex, onchange, onreset) {
+      return m("div.custom-theme-input", [
+        m("p.custom-theme-title", title),
+        m("input[type=color]", {
+          title:
+            "Choose color of light / dark square here, which is used in inner board coordinates.",
+          onchange: onchange,
+          value: color_hex,
+        }),
+        m(
+          "button",
+          {
+            type: "button",
+            title:
+              "Click to reset color of light / dark square to current theme's color. Color will change when you change board theme.",
+            onclick: onreset,
+          },
+          "Reset",
+        ),
+      ]);
+    }
     function piece_name(piece_id, orientation) {
       if (piece_id == "*") {
         return "Wall square";
@@ -436,7 +497,7 @@ export class CustomThemeApp {
             : "";
       return `${promoted ? "Promoted" : ""} ${letter} piece (${white ? "First" : "Second"} mover)${orientation_info ? "\n" + orientation_info : ""}`;
     }
-    const images = this.CustomThemeHandler.GetBackgroundImages();
+    const style = this.CustomThemeHandler.ComputeStyle();
     let vnodes = [];
     let i = 0;
     vnodes.push(
@@ -470,6 +531,32 @@ export class CustomThemeApp {
       ]),
     );
     vnodes.push(
+      generate_color_selection_row(
+        "Light square color",
+        style.get("light"),
+        (e) => {
+          this.CustomThemeHandler.LightSquareColor = e.target.value;
+        },
+        () => {
+          this.CustomThemeHandler.LightSquareColor = "";
+          this.Render();
+        },
+      ),
+    );
+    vnodes.push(
+      generate_color_selection_row(
+        "Dark square color",
+        style.get("dark"),
+        (e) => {
+          this.CustomThemeHandler.DarkSquareColor = e.target.value;
+        },
+        () => {
+          this.CustomThemeHandler.DarkSquareColor = "";
+          this.Render();
+        },
+      ),
+    );
+    vnodes.push(
       m("div.custom-theme-input", [
         m("p.custom-theme-title", "Square aspect ratio"),
         m("input[type=number]", {
@@ -501,12 +588,31 @@ export class CustomThemeApp {
           },
           "Reset",
         ),
+        m(
+          "button",
+          {
+            type: "button",
+            title:
+              "Click to detect square aspect ratio based on current board image.",
+            onclick: () => {
+              this.CustomThemeHandler.GetBoardImageAspectRatio((value) => {
+                if (typeof value == "number") {
+                  this.CustomThemeHandler.SquareAspectRatio = value;
+                  this.Render();
+                } else {
+                  window.alert("Image is empty or invalid.");
+                }
+              });
+            },
+          },
+          "Detect",
+        ),
       ]),
     );
     vnodes.push(
       generate_row(
         "Board image",
-        images.get("board"),
+        style.get("board"),
         (e) => {
           const selected = e.currentTarget.files[0];
           if (selected) {
@@ -536,7 +642,7 @@ export class CustomThemeApp {
       vnodes.push(
         generate_row(
           piece_name(piece_id, show_orientation),
-          images.get(`w${piece_id}`),
+          style.get(`w${piece_id}`),
           (e) => {
             const selected = e.currentTarget.files[0];
             if (selected) {
@@ -572,7 +678,7 @@ export class CustomThemeApp {
           ),
         ),
       );
-      // console.log(images.get(`w${piece_id}`));
+      // console.log(style.get(`w${piece_id}`));
     }
     if (!this.SameImageOnBothOrientation) {
       vnodes.push(
@@ -583,7 +689,7 @@ export class CustomThemeApp {
         vnodes.push(
           generate_row(
             piece_name(piece_id, "black"),
-            images.get(`b${piece_id}`),
+            style.get(`b${piece_id}`),
             (e) => {
               const selected = e.currentTarget.files[0];
               if (selected) {
@@ -616,8 +722,8 @@ export class CustomThemeApp {
     return this.CustomThemeHandler.GenerateCSS();
   }
 
-  OnUserLoadedImages() {
-    this.CustomThemeHandler.LoadFromUploadedImages();
+  OnUserLoadedStyles() {
+    this.CustomThemeHandler.LoadFromUploadedStyles();
     this.Render();
   }
 }

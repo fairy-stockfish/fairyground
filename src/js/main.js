@@ -15,6 +15,7 @@ import * as timing from "./timing.js";
 import * as analysisutil from "./analysisUtil.js";
 import * as autoanalysis from "./automaticAnalysis.js";
 import * as customtheme from "./customTheme.js";
+import * as soundthemes from "./soundThemes.js";
 import * as fge from "./binaryEngine.js";
 import * as fgs from "./savedGames.js";
 
@@ -1755,7 +1756,10 @@ var uithemesparsed = false;
 var themesloaded = false;
 var positionvariantsloaded = false;
 var variantsettingsloaded = false;
-var variantsystemready = false;
+var soundsloaded = false;
+var ffishloaded = false;
+var fairystockfishloaded = false;
+var pageready = false;
 
 let previouschangeuitime = 0;
 const $ = (...args) => document.querySelector(...args);
@@ -2111,6 +2115,27 @@ class UIThemeObject {
   }
 }
 
+function check_page_readiness() {
+  if (
+    pageloaded &&
+    ffishloaded &&
+    fairystockfishloaded &&
+    themesloaded &&
+    positionvariantsloaded &&
+    variantsettingsloaded &&
+    soundsloaded
+  ) {
+    document.getElementById("onpageready").click();
+    console.log(
+      "%c Load Progress %c READY %c Page is ready.",
+      "color: #fff; background: #5f5f5f",
+      "color: #fff; background: #4bc729",
+      "",
+    );
+    pageready = true;
+  }
+}
+
 document.addEventListener("onpageload", () => {
   pageloaded = true;
   if (uithemesparsed) {
@@ -2122,18 +2147,7 @@ document.addEventListener("onpageload", () => {
       "",
     );
   }
-  if (themesloaded && positionvariantsloaded && variantsettingsloaded) {
-    document
-      .getElementById("updatevarianttypedropdown")
-      .dispatchEvent(new Event("click"));
-    console.log(
-      "%c Variant System %c READY %c Variant subsystem is ready.",
-      "color: #fff; background: #5f5f5f",
-      "color: #fff; background: #4bc729",
-      "",
-    );
-    variantsystemready = true;
-  }
+  check_page_readiness();
   document.getElementById("dropdown-variant").addEventListener("change", () => {
     setTimeout(() => {
       updateInfoDivWidth();
@@ -2144,47 +2158,6 @@ document.addEventListener("onpageload", () => {
       updateInfoDivWidth();
     }, 10);
   });
-
-  setTimeout(() => {
-    document.getElementById("sannotation").selectedIndex =
-      parseInt(localStorage.getItem("SanNotation")) || 2;
-    document.getElementById("sannotation").dispatchEvent(new Event("change"));
-    document.getElementById("boardcoordinate").selectedIndex =
-      parseInt(localStorage.getItem("BoardCoordinate")) || 0;
-    document
-      .getElementById("boardcoordinate")
-      .dispatchEvent(new Event("change"));
-    document.getElementById("pgnstyle").selectedIndex =
-      parseInt(localStorage.getItem("PGNStyle")) || 0;
-    document.getElementById("pgnstyle").dispatchEvent(new Event("change"));
-    if (localStorage.getItem("InnerCoordinate") == "true") {
-      document.getElementById("check-innercoordinate").click();
-    }
-    if (localStorage.getItem("ShowDestinations") == "false") {
-      document.getElementById("check-dests").click();
-    }
-    if (localStorage.getItem("ShowAdjudication") == "false") {
-      document.getElementById("check-adjudicate").click();
-    }
-    if (localStorage.getItem("UseIntegerInput") == "true") {
-      document.getElementById("check-granularity").click();
-    }
-    if (localStorage.getItem("AdvancedPGNMode") == "false") {
-      document.getElementById("isadvpgnmode").click();
-    }
-    if (localStorage.getItem("PGNShowHeaders") == "true") {
-      document.getElementById("pgnshowheaders").click();
-    }
-    if (localStorage.getItem("ShowMovesDialog") == "true") {
-      document.getElementById("showmovediv").click();
-    }
-    if (localStorage.getItem("ShowEvaluationHistoryGraph") == "true") {
-      document.getElementById("showevalgraph").click();
-    }
-    document.getElementById("range-volume").value =
-      localStorage.getItem("SoundVolume") || 1;
-    document.getElementById("range-volume").dispatchEvent(new Event("change"));
-  }, 500);
 
   let chessgroundmini = document.getElementById("chessground-mini");
   let chessgroundminiboardwrapper = document.getElementById(
@@ -2420,50 +2393,22 @@ document.addEventListener("uithemesparsed", () => {
 
 document.addEventListener("positionvariantsloaded", () => {
   positionvariantsloaded = true;
-  if (pageloaded && themesloaded && variantsettingsloaded) {
-    document
-      .getElementById("updatevarianttypedropdown")
-      .dispatchEvent(new Event("click"));
-    console.log(
-      "%c Variant System %c READY %c Variant subsystem is ready.",
-      "color: #fff; background: #5f5f5f",
-      "color: #fff; background: #4bc729",
-      "",
-    );
-    variantsystemready = true;
-  }
+  check_page_readiness();
 });
 
 document.addEventListener("themesloaded", () => {
   themesloaded = true;
-  if (pageloaded && positionvariantsloaded && variantsettingsloaded) {
-    document
-      .getElementById("updatevarianttypedropdown")
-      .dispatchEvent(new Event("click"));
-    console.log(
-      "%c Variant System %c READY %c Variant subsystem is ready.",
-      "color: #fff; background: #5f5f5f",
-      "color: #fff; background: #4bc729",
-      "",
-    );
-    variantsystemready = true;
-  }
+  check_page_readiness();
 });
 
 document.addEventListener("variantsettingsloaded", () => {
   variantsettingsloaded = true;
-  if (pageloaded && positionvariantsloaded && themesloaded) {
-    document
-      .getElementById("updatevarianttypedropdown")
-      .dispatchEvent(new Event("click"));
-    console.log(
-      "%c Variant System %c READY %c Variant subsystem is ready.",
-      "color: #fff; background: #5f5f5f",
-      "color: #fff; background: #4bc729",
-      "",
-    );
-    variantsystemready = true;
-  }
+  check_page_readiness();
+});
+
+document.addEventListener("soundsloaded", () => {
+  soundsloaded = true;
+  check_page_readiness();
 });
 
 document.addEventListener("uilayoutchange", (event) => {
@@ -3468,6 +3413,8 @@ function updateBoardSize(force) {
   lastBoardSizeKey = key;
   wrap.style.width = `${w}px`;
   wrap.style.height = `${h}px`;
+  wrap.style.setProperty("--cg-width", `${w}px`);
+  wrap.style.setProperty("--cg-height", `${h}px`);
   const w_mini = 320;
   const h_mini = w_mini / aspect;
   wrap_mini.style.width = `${w_mini}px`;
@@ -3894,6 +3841,52 @@ const App = () => {
       }
     }
   });
+
+  const loadSavedSettings = () => {
+    document.getElementById("sannotation").selectedIndex =
+      parseInt(localStorage.getItem("SanNotation")) || 2;
+    document.getElementById("sannotation").dispatchEvent(new Event("change"));
+    document.getElementById("boardcoordinate").selectedIndex =
+      parseInt(localStorage.getItem("BoardCoordinate")) || 0;
+    document
+      .getElementById("boardcoordinate")
+      .dispatchEvent(new Event("change"));
+    document.getElementById("pgnstyle").selectedIndex =
+      parseInt(localStorage.getItem("PGNStyle")) || 0;
+    document.getElementById("pgnstyle").dispatchEvent(new Event("change"));
+    document.getElementById("dropdown-soundtheme").value =
+      localStorage.getItem("UserSelectedSoundTheme") || "thearst3rd";
+    document
+      .getElementById("dropdown-soundtheme")
+      .dispatchEvent(new Event("change"));
+    if (localStorage.getItem("InnerCoordinate") == "true") {
+      document.getElementById("check-innercoordinate").click();
+    }
+    if (localStorage.getItem("ShowDestinations") == "false") {
+      document.getElementById("check-dests").click();
+    }
+    if (localStorage.getItem("ShowAdjudication") == "false") {
+      document.getElementById("check-adjudicate").click();
+    }
+    if (localStorage.getItem("UseIntegerInput") == "true") {
+      document.getElementById("check-granularity").click();
+    }
+    if (localStorage.getItem("AdvancedPGNMode") == "false") {
+      document.getElementById("isadvpgnmode").click();
+    }
+    if (localStorage.getItem("PGNShowHeaders") == "true") {
+      document.getElementById("pgnshowheaders").click();
+    }
+    if (localStorage.getItem("ShowMovesDialog") == "true") {
+      document.getElementById("showmovediv").click();
+    }
+    if (localStorage.getItem("ShowEvaluationHistoryGraph") == "true") {
+      document.getElementById("showevalgraph").click();
+    }
+    document.getElementById("range-volume").value =
+      localStorage.getItem("SoundVolume") || 1;
+    document.getElementById("range-volume").dispatchEvent(new Event("change"));
+  };
 
   const checkconnectionnumber = parseInt(Math.random() * 100000);
   let wsport = window.location.port;
@@ -5624,12 +5617,11 @@ const App = () => {
                 console.log(
                   "Detected UCI_Variant parameter from Fairy-Stockfish. Updating variants and dropdowns...",
                 );
-                if (variantsystemready) {
+                if (!fairystockfishloaded) {
+                  fairystockfishloaded = true;
+                  check_page_readiness();
+                } else if (pageready) {
                   updateVariantTypeDropdown();
-                } else {
-                  console.log(
-                    "Note: Fairy-Stockfish loaded before variant subsystem.",
-                  );
                 }
               }
             } else if (line.startsWith(" ")) {
@@ -5816,7 +5808,7 @@ const App = () => {
         style.id = "customtheme-style";
         document.head.appendChild(style);
         changePieceSet("userdefined");
-        custom_themes.OnUserLoadedImages();
+        custom_themes.OnUserLoadedStyles();
       }
 
       // See what files are being loaded.
@@ -8062,7 +8054,7 @@ const App = () => {
     );
 
   const view = () => {
-    const is_ready = stockfish_state == "READY";
+    const is_ready = stockfish_state == "READY" && pageready;
     applyPlayerSettings();
     const engine_status_class =
       stockfish_state == "READY"
@@ -9800,10 +9792,11 @@ const App = () => {
               "Initialize UI Themes (internal)",
             ),
             m(
-              "p#updatevarianttypedropdown",
+              "p#onpageready",
               {
                 hidden: true,
                 onclick: () => {
+                  loadSavedSettings();
                   updateVariantTypeDropdown();
                 },
               },
@@ -12091,6 +12084,48 @@ const App = () => {
                 ),
               ]),
             ]),
+            m("div.setting", [
+              m("span", "Sound"),
+              m("div.withbtn", [
+                m(
+                  "select#dropdown-soundtheme.sm",
+                  {
+                    onchange: () => {
+                      const dropdown = document.getElementById(
+                        "dropdown-soundtheme",
+                      );
+                      let value = dropdown[dropdown.selectedIndex].value;
+                      sound_manager.SelectSoundTheme(value);
+                      localStorage.setItem("UserSelectedSoundTheme", value);
+                    },
+                  },
+                  [m("option", { value: "silent" }, "Silent")],
+                ),
+                m(
+                  "button.sm.iconbtn",
+                  {
+                    type: "button",
+                    title: "Next sound",
+                    onclick: () => {
+                      const dropdown = document.getElementById(
+                        "dropdown-soundtheme",
+                      );
+                      let index =
+                        dropdown.selectedIndex >= dropdown.length - 1
+                          ? 0
+                          : dropdown.selectedIndex + 1;
+                      sound_manager.SelectSoundTheme(dropdown[index].value);
+                      dropdown.selectedIndex = index;
+                      localStorage.setItem(
+                        "UserSelectedSoundTheme",
+                        dropdown[index].value,
+                      );
+                    },
+                  },
+                  icon("swap", 14),
+                ),
+              ]),
+            ]),
           ]),
           m("div", [
             m("div.setting", [
@@ -12326,7 +12361,6 @@ const App = () => {
                   "Inner board coordinates",
                 ),
                 m("input[type=checkbox]#check-innercoordinate", {
-                  disabled: !is_ready,
                   onclick: () => {
                     if (
                       document.getElementById("check-innercoordinate").checked
@@ -12423,7 +12457,6 @@ const App = () => {
                 ),
                 m("input[type=checkbox]#isadvpgnmode", {
                   checked: advanced_pgn_mode,
-                  disabled: !is_ready,
                   onclick: () => {
                     advanced_pgn_mode = !advanced_pgn_mode;
                     localStorage.setItem("AdvancedPGNMode", advanced_pgn_mode);
@@ -13656,7 +13689,7 @@ const App = () => {
               reader.readAsText(selected);
               reader.onload = () => {
                 LoadCustomCSS(reader.result);
-                custom_themes.OnUserLoadedImages();
+                custom_themes.OnUserLoadedStyles();
                 document.getElementById("customtheme").classList.add("hidden");
               };
             }
@@ -13926,10 +13959,6 @@ const divAutoAnalysisEvaluationGraph = document.getElementById(
   "autoanalysis-evalhistory",
 );
 const divCustomThemeTable = document.getElementById("customtheme-table");
-const soundMove = new Audio("assets/sound/thearst3rd/move.mp3");
-const soundCapture = new Audio("assets/sound/thearst3rd/capture.mp3");
-const soundCheck = new Audio("assets/sound/thearst3rd/check.mp3");
-const soundTerminal = new Audio("assets/sound/thearst3rd/terminal.mp3");
 
 // Compact number formatting for the engine statistics (1.2M, 850k).
 function formatCount(value) {
@@ -14193,6 +14222,22 @@ let custom_themes = new customtheme.CustomThemeApp(
   divCustomThemeTable,
   themedetector,
 );
+let sound_manager = new soundthemes.SoundThemeManager();
+sound_manager.Load(() => {
+  const dropdown = document.getElementById("dropdown-soundtheme");
+  while (dropdown.childNodes[0]) {
+    dropdown.removeChild(dropdown.childNodes[0]);
+  }
+  let i = 0;
+  let option;
+  for (i = 0; i < sound_manager.SoundIDs.length; i++) {
+    option = document.createElement("option");
+    option.value = sound_manager.SoundIDs[i];
+    option.text = sound_manager.SoundNames[i];
+    dropdown.appendChild(option);
+  }
+  document.dispatchEvent(new Event("soundsloaded"));
+});
 
 document.addEventListener("themechange", (event) => {
   if (event instanceof CustomEvent) {
@@ -16287,6 +16332,19 @@ function getNotation(
   }
 }
 
+function playSound(is_capture, is_check, is_end) {
+  if (is_end) {
+    sound_manager.PlaySound("end");
+  } else if (is_check) {
+    sound_manager.PlaySound("check");
+  }
+  if (is_capture) {
+    sound_manager.PlaySound("capture");
+  } else {
+    sound_manager.PlaySound("quiet");
+  }
+}
+
 function onPositionSet() {
   const fen = textFen.value.trim();
   const WhiteSpaceMatcher = new RegExp("[ ]+", "");
@@ -16294,22 +16352,29 @@ function onPositionSet() {
   if (!fen || validateFEN(fen, false)) {
     if (fen) board.setFen(fen);
     else board.reset();
-    const moves = textMoves.value.trim().split(WhiteSpaceMatcher);
+    let moves = textMoves.value.trim().split(WhiteSpaceMatcher);
     let move = "";
     let i = 0;
+    let is_capture = false;
+    let is_check = false;
+    let is_end = false;
 
     for (i = 0; i < moves.length; i++) {
       move = moves[i];
       if (move == "") {
         continue;
       }
+      if (i == moves.length - 1) {
+        is_capture = board.isCapture(move);
+      }
       if (!board.push(move)) {
         buttonStop.click();
-        moves.splice(i, 1);
-        i--;
+        moves = moves.slice(0, i);
         window.alert(`Illegal move: ${move}`);
+        break;
       }
     }
+    is_check = board.isCheck();
     textMoves.value = moves.join(" ");
 
     updateChessground(true);
@@ -16326,8 +16391,11 @@ function onPositionSet() {
             detail: { result: result, reason: "normal" },
           }),
         );
+        is_end = true;
       }
     }
+
+    playSound(is_capture, is_check, is_end);
   } else {
     const moves = gametree.GetMoveListOfMove(gametree.CurrentMove);
     board.setFen(gametree.OriginalFEN);
@@ -16377,6 +16445,8 @@ function getBoardResult(board) {
 import Module from "ffish-es6";
 new Module().then((loadedModule) => {
   ffish = loadedModule;
+  ffishloaded = true;
+  check_page_readiness();
   console.log("ffish.js initialized!");
   window.ffishlib = loadedModule; //Used in dev tools for debugging purposes and transfer to <script>
   // Variants saved in the variant editor. The UI loads them into the engine.
@@ -16385,10 +16455,7 @@ new Module().then((loadedModule) => {
     ffish.loadVariantConfig(myvariants.libraryText(savedvariants));
   }
   initBoard(dropdownVariant.value);
-  soundMove.volume = rangeVolume.value;
-  soundCapture.volume = rangeVolume.value;
-  soundCheck.volume = rangeVolume.value;
-  soundTerminal.volume = rangeVolume.value;
+  sound_manager.SetVolume(parseFloat(rangeVolume.value));
   loadThemes.click();
   LoadPositionVariant("server", null);
   ffishnotationobjects = [
@@ -16870,10 +16937,7 @@ new Module().then((loadedModule) => {
   };
 
   rangeVolume.oninput = function () {
-    soundMove.volume = rangeVolume.value;
-    soundCapture.volume = rangeVolume.value;
-    soundCheck.volume = rangeVolume.value;
-    soundTerminal.volume = rangeVolume.value;
+    sound_manager.SetVolume(parseFloat(rangeVolume.value));
   };
 
   checkboxDests.oninput = function () {
@@ -17761,7 +17825,7 @@ new Module().then((loadedModule) => {
       return;
     }
 
-    afterMove(move, isCapture(board, move));
+    afterMove(move, false);
   };
 
   buttonhighlightmove.onclick = function () {
@@ -18519,18 +18583,6 @@ function getColor(board) {
   return board.turn() ? "white" : "black";
 }
 
-function getPiecesAsArray(board) {
-  // Is board.toString really the best way to get the pieces?
-  const pieces = [];
-  const piecesLines = board.toString().split(/\r?\n/);
-
-  for (let i = 0; i < piecesLines.length; i++) {
-    pieces[piecesLines.length - i - 1] = piecesLines[i].split(" ");
-  }
-
-  return pieces;
-}
-
 function squareGetCoords(square) {
   if (square.length < 2) return [-1, -1];
   const coords = [-1, -1];
@@ -18539,24 +18591,6 @@ function squareGetCoords(square) {
   coords[1] = square.charCodeAt(0) - "a".charCodeAt(0);
   if (coords[1] === NaN || coords[1] < 0 || coords[1] >= 26) return [-1, -1];
   return coords;
-}
-
-function isCapture(board, move) {
-  if (move.includes("@")) {
-    return false;
-  }
-  const pieces = getPiecesAsArray(board);
-  const moveFromStr = move.charAt(0) + parseInt(move.substring(1));
-  const moveToStr =
-    move.charAt(moveFromStr.length) +
-    parseInt(move.substring(moveFromStr.length + 1));
-  const moveFrom = squareGetCoords(moveFromStr);
-  const moveTo = squareGetCoords(moveToStr);
-  if (pieces[moveTo[0]][moveTo[1]] !== ".") return true; // En passant
-
-  if (pieces[moveFrom[0]][moveFrom[1]].toLowerCase() === "p")
-    return moveFrom[1] !== moveTo[1];
-  return false;
 }
 
 // Describe a promotion, demotion or gating option of a move for showPromotionChoice()
@@ -18731,7 +18765,7 @@ function afterChessgroundMove(orig, dest, metadata) {
   const move =
     convertChessgroundXKeyToSquare(orig) + convertChessgroundXKeyToSquare(dest);
   console.log(`${move}`);
-  const capture = isCapture(board, move);
+  const capture = false;
 
   //UCI notation syntax (piece move): <begin_file><begin_rank><end_file><end_rank>[[+ | -] | piece_id ][,<gating_move>]
   //"[+ | -]" is the promotion/demotion mark for this move. If missing, it means that the piece keeps its current status. This type is used for piece advance (shogi type promotion, can be demoted)
@@ -19043,28 +19077,11 @@ function finishChessgroundDrop(move, choice) {
 function afterMove(move, capture) {
   if (move) {
     textMoves.value = (textMoves.value + " " + move).trim();
+    pSetFen.click();
+    recordedmultipv = 1;
+  } else {
+    updateChessground(false);
   }
-
-  pSetFen.click();
-
-  if (move) {
-    if (capture) {
-      soundCapture.currentTime = 0.0;
-      soundCapture.play();
-    } else {
-      soundMove.currentTime = 0.0;
-      soundMove.play();
-    }
-  }
-
-  if (getGameStatus(false) == "END") {
-    soundTerminal.currentTime = 0.0;
-    soundTerminal.play();
-  } else if (board.isCheck()) {
-    soundCheck.currentTime = 0.0;
-    soundCheck.play();
-  }
-  recordedmultipv = 1;
 }
 
 function getPgn(board) {

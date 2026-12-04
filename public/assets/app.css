@@ -3087,9 +3087,11 @@ div.popup textarea {
 }
 
 #customtheme-table .custom-theme-orientation {
+  color: var(--accent);
   width: 100%;
   text-align: center;
   font-size: 20px;
+  border-bottom: 3px solid var(--accent);
 }
 
 #customtheme-table .custom-theme-row {

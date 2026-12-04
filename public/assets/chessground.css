@@ -201,7 +201,10 @@ cg-board piece.fading {
 }
 .inner .cg-wrap coords {
   z-index: 1;
-  font-size: 18px;
+  font-size: calc(
+    min(var(--cg-width, 640px), var(--cg-height, 640px)) /
+      max(var(--files, 8), var(--ranks, 8)) / 3
+  );
 }
 .cg-wrap.micro coords {
   display: none;
