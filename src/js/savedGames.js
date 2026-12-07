@@ -1,6 +1,4 @@
-﻿import * as fge from "./binaryEngine.js";
-
-const WhiteSpaceMatcher2 = new RegExp("[ ]+", "");
+﻿const WhiteSpaceMatcher2 = new RegExp("[ ]+", "");
 const LineFeedCarriageReturnMatcher2 = new RegExp("(\r\n)|(\r)", "g");
 const MateEvaluationFactor = 2147483647;
 const BracketStartMatcher = new RegExp("\\(|\\{", "");
@@ -8,6 +6,8 @@ const BracketEndMatcher = new RegExp("\\)|\\}", "");
 const MoveEvaluationCommentMatcher = new RegExp("\\!|\\?", "g");
 const MoveNumberMatcher = new RegExp("^[0-9]+\\.+$", "");
 const MoveNumberHeaderMatcher = new RegExp("^[0-9]+\\.+", "");
+const HeadingLineChangeMatcher = new RegExp("^\n+", "g");
+const TailingLineChangeMatcher = new RegExp("\n+$", "g");
 
 export function RemovePGNNotes(PGNSANMove) {
   if (typeof PGNSANMove != "string") {
@@ -84,97 +84,6 @@ export function SetPosition(FEN, UCIMoves, Variant, Is960, PGNString, Headers) {
     setpos.click();
   }
   return true;
-}
-
-export function GetCurrentGameInformation(
-  FFishJSLibrary,
-  CustomResult = "*",
-  CustomTermination = "Unterminated",
-) {
-  const Variant =
-    document.getElementById("dropdown-variant").value == ""
-      ? "chess"
-      : document.getElementById("dropdown-variant").value;
-  const FEN = document.getElementById("fen").value.trim();
-  const UCIMoves = document.getElementById("move").value.trim();
-  const EngineWhite = document.getElementById("playwhite").checked;
-  const EngineBlack = document.getElementById("playblack").checked;
-  const GameEvent = "Fairy-Stockfish Playground match";
-  const Site = window.location.host;
-  const Is960 = document.getElementById("isfischerrandommode").checked;
-  let whitename = "";
-  let blackname = "";
-  if (EngineWhite) {
-    if (fge.first_engine) {
-      whitename = fge.first_engine.Name;
-    } else {
-      whitename = "In browser Fairy-Stockfish";
-    }
-  } else {
-    whitename = "Human Player";
-  }
-  if (EngineBlack) {
-    if (fge.second_engine) {
-      blackname = fge.second_engine.Name;
-    } else {
-      blackname = "In browser Fairy-Stockfish";
-    }
-  } else {
-    blackname = "Human Player";
-  }
-  if (
-    FFishJSLibrary.variants().split(" ").includes(Variant) &&
-    FFishJSLibrary.validateFen(FEN, Variant, Is960) >= 0
-  ) {
-    let tmpboard = new FFishJSLibrary.Board(
-      Variant,
-      FEN == "" ? FFishJSLibrary.startingFen(Variant) : FEN,
-      Is960,
-    );
-    let moveslist = UCIMoves.split(WhiteSpaceMatcher2).slice().reverse();
-    if (moveslist.length == 1 && moveslist[0] == "") {
-    } else {
-      while (moveslist.length > 0) {
-        if (!tmpboard.push(moveslist.pop())) {
-          return null;
-        }
-      }
-    }
-    let Termination = "Normal";
-    if (
-      tmpboard.result() == "*" &&
-      tmpboard.result(true) == "*" &&
-      tmpboard.result(false) == "*"
-    ) {
-      Termination = CustomTermination;
-    }
-    let gameresult = tmpboard.result();
-    if (gameresult == "*") {
-      if (tmpboard.result(true) != "*") {
-        gameresult = tmpboard.result(true);
-      } else if (tmpboard.result(false) != "*") {
-        gameresult = tmpboard.result(true);
-      } else {
-        gameresult = CustomResult;
-      }
-    }
-    tmpboard.delete();
-    return {
-      Event: GameEvent,
-      Site: Site,
-      Date: new Date(),
-      FEN: FEN,
-      UCIMoves: UCIMoves,
-      Variant: Variant,
-      Is960: Is960,
-      FirstPlayerName: whitename,
-      SecondPlayerName: blackname,
-      Result: gameresult,
-      Termination: Termination,
-    };
-  } else {
-    return null;
-  }
 }
 
 export class Game {
@@ -309,7 +218,7 @@ export class Game {
       }
       result += `[FEN "${tmpboard.fen()}"]\n[Result "${GameResult}"]\n[Variant "${this.Is960 ? this.Variant + "960" : this.Variant}"]\n[Termination "${Termination}"]\n\n`;
       if (this.PGNString) {
-        result += this.PGNString;
+        result += `${this.PGNString.replace(HeadingLineChangeMatcher, "").replace(TailingLineChangeMatcher, "")}\n\n`;
       } else {
         result += tmpboard.variationSan(
           this.UCIMoves.join(" "),
@@ -1541,7 +1450,7 @@ export class GameDisplayTable {
   }
 }
 
-export function ShowPGNOrEPDFileUI(GameList, FFishJSLibrary) {
+export function ShowPGNOrEPDFileUI(GameList, FFishJSLibrary, CurrentGame) {
   if (!Array.isArray(GameList) || FFishJSLibrary == null) {
     throw TypeError();
   }
@@ -1636,35 +1545,11 @@ export function ShowPGNOrEPDFileUI(GameList, FFishJSLibrary) {
   let addtolisttext = document.createTextNode("Add Current Game To List");
   addtolist.appendChild(addtolisttext);
   addtolist.onclick = () => {
-    const info = GetCurrentGameInformation(FFishJSLibrary);
-    if (info == null) {
-      window.alert(
-        "There are invalid FEN, moves or variant name in the current game.",
-      );
-      return;
+    if (CurrentGame instanceof Game) {
+      GameList.push(CurrentGame);
+      table.InitializeTable();
+      table.AddRows(GameList);
     }
-    let gameobj = new Game(
-      info.Variant,
-      info.FEN,
-      info.UCIMoves,
-      info.Result,
-      info.Event,
-      info.Site,
-      info.Date,
-      1,
-      info.FirstPlayerName,
-      info.SecondPlayerName,
-      0,
-      0,
-      "0000",
-      "0000",
-      0.0,
-      info.Termination,
-      info.Is960,
-    );
-    GameList.push(gameobj);
-    table.InitializeTable();
-    table.AddRows(GameList);
   };
   let savetopgn = document.createElement("button");
   savetopgn.classList.add("ripple");
@@ -1673,7 +1558,7 @@ export function ShowPGNOrEPDFileUI(GameList, FFishJSLibrary) {
   savetopgn.onclick = () => {
     let filecontent = "";
     table.GameList.forEach((val) => {
-      filecontent += `${val.ToPortableGameNotation(FFishJSLibrary)}\n`;
+      filecontent += `${val.ToPortableGameNotation(FFishJSLibrary)}\n\n`;
     });
     DownloadFile(filecontent, "PortableGameNotation.pgn", "text/plain");
   };

@@ -16,6 +16,7 @@ import * as analysisutil from "./analysisUtil.js";
 import * as autoanalysis from "./automaticAnalysis.js";
 import * as customtheme from "./customTheme.js";
 import * as soundthemes from "./soundThemes.js";
+import * as variantinihandler from "./variantIniHandler.js";
 import * as fge from "./binaryEngine.js";
 import * as fgs from "./savedGames.js";
 
@@ -260,6 +261,7 @@ let auto_analysis_handler = new autoanalysis.AutomaticAnalysisHandler(
   () => {},
   () => {},
 );
+let variants_ini_handler = new variantinihandler.VariantIniHandler();
 let ffishnotationobjects = null;
 var PositionVariantsDirectory = new Map();
 // Read access for the UI (variant picker): Map<positiontype, Map<name, game>>
@@ -953,7 +955,6 @@ class GameTree {
     }
     this.MoveTree.SetInitialCondition(initialmovenumber, initialmoverround, 2);
     let tokens = this.MoveTree.ToPGNTokens2(2).slice(1);
-    console.log(this.MoveTree);
     let i = 0;
     let tmpboard = new ffish.Board(this.Variant, this.OriginalFEN, this.Is960);
     let result = [];
@@ -1052,6 +1053,31 @@ class GameTree {
     }
     tmpboard.delete();
     return result.join(" ");
+  }
+
+  ToGame() {
+    const headers = this.GetHeaders("?", "?");
+    let game = new fgs.Game(
+      this.Variant,
+      this.OriginalFEN,
+      this.GetMainLineMoveList(),
+      headers.get("Result"),
+      headers.get("Event"),
+      headers.get("Site"),
+      new Date(headers.get("Date")),
+      parseInt(headers.get("Round")) || 1,
+      headers.get("White"),
+      headers.get("Black"),
+      parseInt(headers.get("WhiteElo")) || 0,
+      parseInt(headers.get("BlackElo")) || 0,
+      "0000",
+      "0000",
+      0,
+      headers.get("Termination"),
+      this.Is960,
+    );
+    game.PGNString = this.ToString(ffish.Notation.SAN, true);
+    return game;
   }
 
   ToPGNDiv(
@@ -3799,32 +3825,14 @@ const App = () => {
       engine_match_played_game_count++;
       document.getElementById("enginematchinfo").innerText =
         `Games played: ${engine_match_played_game_count} | Total games to play: ${engine_match_total_game_count} | First engine (WHITE) wins: ${engine_match_white_wins} | Second engine (BLACK) wins: ${engine_match_black_wins} | Draws: ${engine_match_draws}`;
-      let info = fgs.GetCurrentGameInformation(
-        window.ffishlib,
-        event.detail.result,
-        event.detail.reason,
-      );
-      engine_match_game_list.push(
-        new fgs.Game(
-          info.Variant,
-          info.FEN,
-          info.UCIMoves,
-          info.Result,
-          "Fairy-Stockfish Playground engine match",
-          info.Site,
-          info.Date,
-          engine_match_played_game_count,
-          info.FirstPlayerName,
-          info.SecondPlayerName,
-          0,
-          0,
-          "0000",
-          "0000",
-          0.0,
-          info.Termination,
-          fischer_random_mode,
-        ),
-      );
+      let game = gametree.ToGame();
+      game.Event = "Fairy-Stockfish Playground engine match";
+      game.Round = engine_match_played_game_count;
+      game.Termination = event.detail.reason;
+      game.Result = event.detail.result;
+      game.FirstPlayerName = engineName("white");
+      game.SecondPlayerName = engineName("black");
+      engine_match_game_list.push(game);
       if (engine_match_played_game_count < engine_match_total_game_count) {
         setTimeout(() => {
           document.getElementById("restart").click();
@@ -5178,11 +5186,9 @@ const App = () => {
 
   const initPieceTheme = () => {
     const variant = document.getElementById("dropdown-variant").value;
-    const chessground = document.getElementById("chessground-container-div");
     let index = themes[0].indexOf(variant);
     let theme_name = "";
     let available_themes = [];
-    let DOMListValue;
     let stored_theme = getVariantTheme(variant, false);
     if (index < 0 || variant == "") {
       index = themes[0].indexOf("");
@@ -5199,35 +5205,22 @@ const App = () => {
       console.log(
         `Using stored piece theme preference for variant "${variant}": ${stored_theme}`,
       );
-      changePieceSet(stored_theme, false);
+      changePieceSet(stored_theme, false, true);
     } else {
-      DOMListValue = chessground.classList.value.split(" ");
       if (available_themes.length > 0) {
-        // index = available_themes.indexOf(DOMListValue[1]) + 1;
-        // if (index != 0) {
-        //   console.log("No need to change pieces.");
-        //   updateThemeDropdowns(DOMListValue[1], null);
-        //   return;
-        // }
-        // if (index >= available_themes.length) {
-        //   index = 0;
-        // }
-        // theme_name = available_themes[index];
         theme_name = available_themes[0];
       } else {
         theme_name = "default";
       }
-      changePieceSet(theme_name, false);
+      changePieceSet(theme_name, false, true);
     }
   };
 
-  const initBoardTheme = (onlyChangeWhenInvalid) => {
+  const initBoardTheme = () => {
     const variant = document.getElementById("dropdown-variant").value;
-    const chessground = document.getElementById("chessground-container-div");
     let index = themes[0].indexOf(variant);
     let theme_name = "";
     let available_themes = [];
-    let DOMListValue;
     let stored_theme = getVariantTheme(variant, true);
     if (index < 0 || variant == "") {
       index = themes[0].indexOf("");
@@ -5244,25 +5237,14 @@ const App = () => {
       console.log(
         `Using stored board theme preference for variant "${variant}": ${stored_theme}`,
       );
-      changeBoardSet(stored_theme, false);
+      changeBoardSet(stored_theme, false, true);
     } else {
-      DOMListValue = chessground.classList.value.split(" ");
       if (available_themes.length > 0) {
-        // index = available_themes.indexOf(DOMListValue[0]) + 1;
-        // if (index != 0) {
-        //   console.log("No need to change board.");
-        //   updateThemeDropdowns(null, DOMListValue[0]);
-        //   return;
-        // }
-        // if (index >= available_themes.length) {
-        //   index = 0;
-        // }
-        // theme_name = available_themes[index];
         theme_name = available_themes[0];
       } else {
         theme_name = "defaultboard";
       }
-      changeBoardSet(theme_name, false);
+      changeBoardSet(theme_name, false, true);
     }
   };
 
@@ -5696,8 +5678,7 @@ const App = () => {
 
   const onSelectVariantsFile = async (e) => {
     const selected = e.currentTarget.files[0];
-    //console.log(`${selected}`);
-    if (selected) {
+    if (selected instanceof File) {
       const FS = stockfish.FS;
       const buffer = await selected.arrayBuffer();
       const array = new Uint8Array(buffer);
@@ -5713,7 +5694,11 @@ const App = () => {
     return str.length === 1 && str.match(/[a-z]/i);
   }
 
-  function changePieceSet(piece_set, save_to_local_storage) {
+  function changePieceSet(
+    piece_set,
+    save_to_local_storage,
+    skip_pgn_update = false,
+  ) {
     const el = document.getElementById("chessground-container-div");
     const chessgroundmini = document.getElementById(
       "chessground-mini-container-div",
@@ -5724,7 +5709,11 @@ const App = () => {
       DOMListValue.join(" ");
     document.dispatchEvent(
       new CustomEvent("themechange", {
-        detail: { piece: DOMListValue[1], board: DOMListValue[0] },
+        detail: {
+          piece: DOMListValue[1],
+          board: DOMListValue[0],
+          skip_pgn_update: skip_pgn_update,
+        },
       }),
     );
     updateThemeDropdowns(piece_set, null);
@@ -5740,7 +5729,11 @@ const App = () => {
     }
   }
 
-  function changeBoardSet(board_set, save_to_local_storage) {
+  function changeBoardSet(
+    board_set,
+    save_to_local_storage,
+    skip_pgn_update = false,
+  ) {
     const el = document.getElementById("chessground-container-div");
     const chessgroundmini = document.getElementById(
       "chessground-mini-container-div",
@@ -5751,7 +5744,11 @@ const App = () => {
       DOMListValue.join(" ");
     document.dispatchEvent(
       new CustomEvent("themechange", {
-        detail: { piece: DOMListValue[1], board: DOMListValue[0] },
+        detail: {
+          piece: DOMListValue[1],
+          board: DOMListValue[0],
+          skip_pgn_update: skip_pgn_update,
+        },
       }),
     );
     updateThemeDropdowns(null, board_set);
@@ -6192,7 +6189,6 @@ const App = () => {
     queueEngineTask(
       () =>
         new Promise((resolve) => {
-          const ffish = window.ffishlib;
           if (stockfish_state != "READY" || !stockfish || !ffish) {
             resolve(false);
             return;
@@ -6220,8 +6216,8 @@ const App = () => {
     );
   const isLoadedVariant = (id) =>
     allvariants.includes(id) &&
-    window.ffishlib &&
-    window.ffishlib.variants().split(" ").includes(id);
+    ffish &&
+    ffish.variants().split(" ").includes(id);
 
   const setIniText = (text) => {
     ini_text = text;
@@ -6503,7 +6499,7 @@ const App = () => {
     ini_context = context;
     window.clearTimeout(ini_preview_timer);
     const api = variantEditorApi();
-    if (!context.betza || !api || !window.ffishlib) {
+    if (!context.betza || !api || !ffish) {
       ini_preview = null;
       m.redraw();
       return;
@@ -6514,7 +6510,7 @@ const App = () => {
       try {
         ini_preview = {
           betza,
-          result: api.betzaPreview(window.ffishlib, betza),
+          result: api.betzaPreview(ffish, betza),
         };
       } catch (e) {
         console.warn("Cannot compute the Betza preview:", e);
@@ -6794,6 +6790,12 @@ const App = () => {
     }, 1500);
   };
 
+  const shareGame = () => {
+    console.log(custom_themes.GenerateCSS());
+    console.log(variants_ini_handler.Get(gametree.Variant) || null);
+    console.log(gametree.ToString(ffish.Notation.SAN, true));
+  };
+
   const ICONS = {
     first: "M19 20 9 12l10-8v16zM5 19V5",
     prev: "m15 18-6-6 6-6",
@@ -6873,6 +6875,8 @@ const App = () => {
       "m 10.95097,4.435 c 0.58,-0.58 1.52,-0.58 2.1,0 l 6.515,6.516 c 0.58,0.58 0.58,1.519 0,2.098 l -6.515,6.516 c -0.58,0.58 -1.519,0.58 -2.098,0 L 4.4359698,13.05 a 1.48,1.48 0 0 1 0,-2.098 z",
     border:
       "M 4,4 H 20 V 20 H 4 Z m 1,1 v 6.5 h 6.5 V 5 Z m 7.5,0 v 6.5 H 19 V 5 Z M 19,12.5 H 12.5 V 19 H 19 Z M 11.5,19 V 12.5 H 5 V 19 Z",
+    share:
+      "m 15.125,2 a 0.625,0.625 0 0 0 0,1.25 h 4.741211 L 9.6831055,13.433105 a 0.6257895,0.6257895 0 0 0 0.8837885,0.88379 L 20.75,4.133789 V 8.875 a 0.625,0.625 0 0 0 1.25,0 V 2.625 A 0.625,0.625 0 0 0 21.375,2 Z M 3.875,5.75 A 1.875,1.875 0 0 0 2,7.625 v 12.5 A 1.875,1.875 0 0 0 3.875,22 h 12.5 a 1.875,1.875 0 0 0 1.875,-1.875 v -8.295898 a 0.625,0.625 0 0 0 -1.25,0 V 20.125 A 0.625,0.625 0 0 1 16.375,20.75 H 3.875 A 0.625,0.625 0 0 1 3.25,20.125 V 7.625 A 0.625,0.625 0 0 1 3.875,7 h 8.295899 a 0.625,0.625 0 0 0 0.625,-0.625 0.625,0.625 0 0 0 -0.625,-0.625 z",
   };
 
   const icon = (name, size) => {
@@ -8908,7 +8912,7 @@ const App = () => {
                   return;
                 }
                 if (ffish) {
-                  fgs.ShowPGNOrEPDFileUI(game_list, window.ffishlib);
+                  fgs.ShowPGNOrEPDFileUI(game_list, ffish, gametree.ToGame());
                 }
               },
             },
@@ -9221,6 +9225,16 @@ const App = () => {
               onclick: shareBoard,
             },
             icon(share_copied ? "check" : "link", 14),
+          ),
+          m(
+            "button.sm.iconbtn",
+            {
+              type: "button",
+              title:
+                "Copy a link to this game: variant definition, custom graphics and PGN, ready to share",
+              onclick: shareGame,
+            },
+            icon("share", 14),
           ),
         ]),
         consoleTab,
@@ -10130,7 +10144,7 @@ const App = () => {
                       }
                       let filecontent = "";
                       engine_match_game_list.forEach((val) => {
-                        filecontent += `${val.ToPortableGameNotation(window.ffishlib)}\n`;
+                        filecontent += `${val.ToPortableGameNotation(ffish)}\n\n`;
                       });
                       const blob = new Blob([filecontent], {
                         type: "text/plain",
@@ -14248,7 +14262,12 @@ sound_manager.Load(() => {
 document.addEventListener("themechange", (event) => {
   if (event instanceof CustomEvent) {
     themedetector.SetThemes(event.detail.piece, event.detail.board);
-    updatePGNDivision(false);
+    // Skip PGN update when themechange event is triggered by variant dropdown change
+    // Due to some unknown issues, updating PGN division during initBoard() will cause the board to have incorrect
+    // game result and / or legal moves.
+    if (!event.detail.skip_pgn_update) {
+      updatePGNDivision(false);
+    }
     custom_themes.Render();
   }
 });
@@ -16483,10 +16502,11 @@ new Module().then((loadedModule) => {
     const selected = e.currentTarget.files[0];
     resetTimer();
     recordedmultipv = 1;
-    if (selected) {
-      selected.text().then(function (ini) {
+    if (selected instanceof File) {
+      selected.text().then((ini) => {
         console.log(ini);
         ffish.loadVariantConfig(ini);
+        variants_ini_handler.Append(ini);
       });
     }
   };
@@ -16498,6 +16518,9 @@ new Module().then((loadedModule) => {
       );
       return;
     }
+    setPieceList(
+      getUsedPieceID(dropdownVariant.value, checkboxFischerRandom.checked),
+    );
     const oldDimensions = getDimensions(board);
     initBoard(dropdownVariant.value);
     const newDimensions = getDimensions(board);
@@ -16537,9 +16560,7 @@ new Module().then((loadedModule) => {
     clearMovesList();
 
     initializeThemes.click();
-    setPieceList(
-      getUsedPieceID(dropdownVariant.value, checkboxFischerRandom.checked),
-    );
+
     positionInformation.innerHTML = "";
     UpdateVariantsPositionTypeDropdown();
     UpdateVariantsPositionNameDropdown();

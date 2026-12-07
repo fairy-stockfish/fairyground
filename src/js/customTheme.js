@@ -92,7 +92,7 @@ class CustomTheme {
         OnFinishedCallback();
       }
     };
-    reader.onerror = (event) => {
+    reader.onerror = () => {
       console.error("Error reading file: ", reader.error);
     };
     reader.readAsDataURL(FileBlob);
