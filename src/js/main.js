@@ -3385,12 +3385,12 @@ function updateBoardSize(force) {
   wrap_mini.style.height = inlineheight_mini;
   wrap_mini.style.maxWidth = "";
   // square_aspect_ratio = square_width / square_height
-  let square_aspect_ratio = wrap
+  const square_aspect_ratio = wrap
     ? parseFloat(
         getComputedStyle(wrap).getPropertyValue("--square-aspect-ratio"),
       ) || 1
     : 1;
-  let aspect = (files / ranks) * square_aspect_ratio;
+  const aspect = (files / ranks) * square_aspect_ratio;
   const w0 = aspect < 1 ? maxdim * aspect : maxdim;
   const h0 = aspect < 1 ? maxdim : maxdim / aspect;
   const columnstyle = window.getComputedStyle(column);
@@ -3406,6 +3406,7 @@ function updateBoardSize(force) {
   scale = Math.max(scale, 0.3);
   const w = Math.round(w0 * scale);
   const h = Math.round(h0 * scale);
+  const inner_coordinate_font_size = Math.min(w / files, h / ranks) * 0.3;
   const key = `${files}x${ranks}:${pockets}:${w}x${h}`;
   if (!force && key == lastBoardSizeKey) {
     return;
@@ -3415,7 +3416,12 @@ function updateBoardSize(force) {
   wrap.style.height = `${h}px`;
   wrap.style.setProperty("--cg-width", `${w}px`);
   wrap.style.setProperty("--cg-height", `${h}px`);
-  const w_mini = 320;
+  wrap.style.setProperty(
+    "--coord-font-size",
+    `${inner_coordinate_font_size}px`,
+  );
+  const mini_board_size_factor = 0.6;
+  const w_mini = mini_board_size_factor * w;
   const h_mini = w_mini / aspect;
   wrap_mini.style.width = `${w_mini}px`;
   wrap_mini.style.height = `${h_mini}px`;

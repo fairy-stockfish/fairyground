@@ -26,10 +26,10 @@ cg-helper {
 
 cg-container {
   position: absolute;
-  width: 800%;
-  height: 800%;
   display: block;
-  bottom: 0;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
 }
 
 cg-board {
@@ -195,16 +195,13 @@ cg-board piece.fading {
   -ms-user-select: none;
   user-select: none;
   opacity: 1;
-  font-size: 14px;
+  font-size: var(--coord-font-size, 14px);
   font-weight: bold;
   font-family: "Arial";
 }
 .inner .cg-wrap coords {
   z-index: 1;
-  font-size: calc(
-    min(var(--cg-width, 640px), var(--cg-height, 640px)) /
-      max(var(--files, 8), var(--ranks, 8)) / 3
-  );
+  font-size: var(--coord-font-size, 10px);
 }
 .cg-wrap.micro coords {
   display: none;

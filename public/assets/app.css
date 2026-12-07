@@ -2815,7 +2815,7 @@ spangameresultmini {
 }
 
 #chessground-mini-board-wrapper-div {
-  padding: 10px;
+  padding: 7.5px;
   height: fit-content;
   width: fit-content;
   background-color: var(--surface);

@@ -52,8 +52,18 @@ export class EvaluationHistoryGraph {
     this.PreviousXOffset = 0;
     this.__Draw = this.Draw.bind(this);
     this.DragHandler = (event) => {
-      this.XOffset =
-        this.PreviousXOffset + (this.PreviousClickPosX - event.clientX);
+      if (event instanceof MouseEvent) {
+        this.XOffset =
+          this.PreviousXOffset + (this.PreviousClickPosX - event.clientX);
+      } else if (event instanceof TouchEvent) {
+        if (event.targetTouches.length == 1) {
+          this.XOffset =
+            this.PreviousXOffset +
+            (this.PreviousClickPosX - event.targetTouches[0].clientX);
+        } else {
+          return;
+        }
+      }
       if (this.XOffset < 0) {
         this.XOffset = 0;
       }
@@ -78,6 +88,19 @@ export class EvaluationHistoryGraph {
     });
     Container.addEventListener("mouseup", () => {
       Container.removeEventListener("mousemove", this.DragHandler);
+    });
+    Container.addEventListener("touchstart", (event) => {
+      const touch = event.targetTouches;
+      if (touch.length == 1) {
+        if (touch[0].target.closest(".eval-history-point")) {
+          return;
+        }
+      }
+      this.PreviousXOffset = this.XOffset;
+      this.PreviousClickPosX = touch[0].clientX;
+    });
+    Container.addEventListener("touchmove", this.DragHandler, {
+      passive: true,
     });
     Container.addEventListener("redraw", this.__Draw);
   }

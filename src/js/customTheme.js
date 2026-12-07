@@ -121,6 +121,12 @@ class CustomTheme {
     const theme = this.ThemeDetector.GetThemes();
     const img = new Image();
     img.onload = () => {
+      console.log(
+        img.naturalWidth,
+        img.naturalHeight,
+        this.ThemeDetector.BoardWidth,
+        this.ThemeDetector.BoardHeight,
+      );
       OnFinishedCallback(
         ((img.naturalWidth / img.naturalHeight) *
           this.ThemeDetector.BoardHeight) /
