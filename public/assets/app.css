@@ -1169,6 +1169,11 @@ button.favbtn.on {
   border-radius: 4px;
 }
 
+#chessground-board {
+  margin-top: var(--coord-font-size);
+  margin-bottom: var(--coord-font-size);
+}
+
 cg-board {
   box-shadow: 5px 5px 10px rgba(0, 0, 0, 0.22);
 }
@@ -1246,7 +1251,6 @@ cg-board {
 
 #pocket-top {
   display: flex;
-  margin-bottom: 20px;
 }
 
 #pocket-top.no-inital-pocket-piece {
@@ -1263,7 +1267,6 @@ cg-board {
 
 #pocket-bottom {
   display: flex;
-  margin-top: 20px;
 }
 
 #pocket-bottom.no-inital-pocket-piece {

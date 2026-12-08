@@ -2629,7 +2629,7 @@ const copyText = async (val) => {
   if (navigator.clipboard && navigator.permissions) {
     await navigator.clipboard.writeText(val);
   } else {
-    const textArea = document.createElement("textArea");
+    const textArea = document.createElement("textarea");
     textArea.value = val;
     textArea.style.width = 0;
     textArea.style.position = "fixed";
@@ -5445,11 +5445,6 @@ const App = () => {
     varianttypedropdown.selectedIndex = 0;
     changing_variant_type = true;
     $("#dropdown-variant").dispatchEvent(new Event("change"));
-    // Both the engine and the variant subsystem are up by now, so a
-    // variant or position asked for in the URL can be applied.
-    if (stockfish_state == "READY" && allvariants.length > 0) {
-      applyUrlState();
-    }
   };
 
   const updateUIThemeDropdown = (ui_id) => {
@@ -6069,7 +6064,7 @@ const App = () => {
     const key = (id == "" ? "chess" : id) + (fischer_random_mode ? "960" : "");
     return window.fairyground.GetPositionVariants(key);
   };
-  const selectVariant = (id) => {
+  const selectVariant = (id, is960 = false) => {
     const typedropdown = document.getElementById("dropdown-varianttype");
     const variantdropdown = document.getElementById("dropdown-variant");
     if (!typedropdown || !variantdropdown) {
@@ -6082,6 +6077,7 @@ const App = () => {
         break;
       }
     }
+    fischer_random_mode = checkboxFischerRandom.checked = is960;
     if (!present) {
       typedropdown.value = "";
       updateVariantDropdown();
@@ -6791,9 +6787,93 @@ const App = () => {
   };
 
   const shareGame = () => {
-    console.log(custom_themes.GenerateCSS());
-    console.log(variants_ini_handler.Get(gametree.Variant) || null);
-    console.log(gametree.ToString(ffish.Notation.SAN, true));
+    const bc = new BroadcastChannel("fairyground-share-game");
+    window.addEventListener("beforeunload", () => {
+      bc.close();
+    });
+    bc.onmessage = (event) => {
+      const { type, data } = event.data;
+      if (type == "GET_SHARE_INFO") {
+        const css = custom_themes.GenerateCSS();
+        const pgn = `${gametree.GetHeaderString("?", "?")}\n${gametree.ToString(ffish.Notation.SAN, true)}`;
+        const ini = variants_ini_handler.Get(gametree.Variant) || null;
+        bc.postMessage({
+          type: "SHARE",
+          data: {
+            css: css,
+            pgn: pgn,
+            ini: ini,
+          },
+        });
+        bc.close();
+      }
+    };
+    window.open("./share.html", "_blank");
+  };
+
+  const loadGame = (game_info, state, retry_count = 0) => {
+    const MAX_RETRIES = 20;
+    if (state == 0) {
+      const ini = game_info.ini;
+      if (ini) {
+        loadIniIntoEngine(ini, "/shared.ini").then(() => {
+          loadGame(game_info, 1);
+        });
+      } else {
+        loadGame(game_info, 1);
+      }
+    } else if (state == 1) {
+      const pgn = game_info.pgn;
+      const css = game_info.css;
+      if (pgn) {
+        const pgn_object = pgnutil.ParseSinglePGN(pgn);
+        const variant = (
+          pgn_object.headers.get("Variant") || "chess"
+        ).toLowerCase();
+        const is960 = variant.endsWith("960");
+        const fen = pgn_object.headers.get("FEN") || ffish.startingFen(variant);
+        const event = pgn_object.headers.get("Event") || "?";
+        const site = pgn_object.headers.get("Site") || "?";
+        const date = pgn_object.headers.get("Date") || Date.now();
+        const round = pgn_object.headers.get("Round") || 1;
+        const first_player = pgn_object.headers.get("White") || "?";
+        const second_player = pgn_object.headers.get("Black") || "?";
+        const result = pgn_object.headers.get("Result") || "";
+        const termination = pgn_object.headers.get("Termination") || "";
+        const headers = [
+          event,
+          site,
+          date,
+          round,
+          first_player,
+          second_player,
+          result,
+          termination,
+        ].join("\x02");
+        const set_pgn_string = `${fen}\x01\x01${pgn_object.moves}\x01${headers}`;
+        if (
+          !allvariants.includes(variant) ||
+          !ffish.variants().split(" ").includes(variant)
+        ) {
+          if (retry_count < MAX_RETRIES) {
+            setTimeout(() => {
+              loadGame(game_info, 1, retry_count + 1);
+            }, 100);
+          }
+          return;
+        }
+        selectVariant(is960 ? variant.replace(/960$/, "") : variant, is960);
+        setTimeout(() => {
+          setPgnString.dispatchEvent(
+            new CustomEvent("setpos", { detail: set_pgn_string }),
+          );
+          if (css) {
+            loadCustomCSS(css);
+            custom_themes.OnUserLoadedStyles();
+          }
+        }, 200);
+      }
+    }
   };
 
   const ICONS = {
@@ -7638,7 +7718,7 @@ const App = () => {
     m.redraw();
   };
 
-  const LoadCustomCSS = (css) => {
+  const loadCustomCSS = (css) => {
     let elem = document.getElementById("customtheme-style");
     while (elem) {
       elem.remove();
@@ -8981,7 +9061,7 @@ const App = () => {
                   {
                     type: "button",
                     title:
-                      "Clear Moves\nClick to clear the variation tree. Your position will be set to the initial position.",
+                      "Clear All\nClick to clear everything. Your position will be set to the initial position.",
                   },
                   icon("trash", 16),
                 ),
@@ -9818,9 +9898,23 @@ const App = () => {
                 onclick: () => {
                   loadSavedSettings();
                   updateVariantTypeDropdown();
+                  if (stockfish_state == "READY" && allvariants.length > 0) {
+                    if (sessionStorage.getItem("IsFromSharedGame") == "1") {
+                      loadGame(
+                        {
+                          css: sessionStorage.getItem("CSS"),
+                          ini: sessionStorage.getItem("INI"),
+                          pgn: sessionStorage.getItem("PGN"),
+                        },
+                        0,
+                      );
+                    } else {
+                      applyUrlState();
+                    }
+                  }
                 },
               },
-              "Update Variant Type Dropdown (internal)",
+              "Actions to do when all components are ready (internal)",
             ),
             m(
               "p#copysetfen",
@@ -13680,7 +13774,7 @@ const App = () => {
               title:
                 "Click to apply the theme you created above to the pieces and the board.",
               onclick: () => {
-                LoadCustomCSS(custom_themes.GenerateCSS());
+                loadCustomCSS(custom_themes.GenerateCSS());
                 document.getElementById("customtheme").classList.add("hidden");
               },
             },
@@ -13708,7 +13802,7 @@ const App = () => {
               let reader = new FileReader();
               reader.readAsText(selected);
               reader.onload = () => {
-                LoadCustomCSS(reader.result);
+                loadCustomCSS(reader.result);
                 custom_themes.OnUserLoadedStyles();
                 document.getElementById("customtheme").classList.add("hidden");
               };
@@ -17092,7 +17186,6 @@ new Module().then((loadedModule) => {
       gametree.MoveTree = result;
       gametree.ClearHistory();
       gametree.OriginalFEN = tokens[0];
-      gametree.GoToMoveList(tokens[1]);
       gametree.SetHeaders(
         headers[0],
         headers[1],
@@ -17101,6 +17194,7 @@ new Module().then((loadedModule) => {
         headers[4],
         headers[5],
       );
+      gametree.GoToMoveList(tokens[1] || gametree.GetMainLineMoveList());
       if (
         !gametree.CurrentMove.Move.TextAfter.includes("[%end ") &&
         headers[7] != ""
@@ -17110,11 +17204,11 @@ new Module().then((loadedModule) => {
         gametree.CurrentMove.Move.TextAfter += `[%end ${headers[6]},unknown]`;
       }
       textFen.value = tokens[0];
-      textMoves.value = tokens[1];
+      textMoves.value = tokens[1] || gametree.GetMainLineMoveList();
       buttonSetFen.click();
     } else {
       window.alert(
-        "There is a problem when parsing the PGN. Press Ctrl+Shift+I to see what's going on.",
+        "There is a problem when parsing the PGN. Press Ctrl+Shift+I and switch to console to see what's going on.",
       );
     }
   });
