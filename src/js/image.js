@@ -743,7 +743,15 @@ export function GenerateBoardImage(
       ctx.rotate(Math.PI);
       ctx.translate(-boardpixelwidth / 2, -boardYoffset - boardpixelheight / 2);
     }
-    ctx.drawImage(boardimg, 0, boardYoffset, boardpixelwidth, boardpixelheight);
+    if (IsImageURLValid(BoardImageURL)) {
+      ctx.drawImage(
+        boardimg,
+        0,
+        boardYoffset,
+        boardpixelwidth,
+        boardpixelheight,
+      );
+    }
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
 
@@ -887,7 +895,11 @@ export function GenerateBoardImage(
       }
     }
   };
-  boardimg.src = BoardImageURL;
+  if (IsImageURLValid(BoardImageURL)) {
+    boardimg.src = BoardImageURL;
+  } else {
+    boardimg.onload();
+  }
 
   // Pocket
   if (HasPocket) {
