@@ -1084,6 +1084,7 @@ class GameTree {
     Mode = "flat",
     Orientation = "white",
     ShowHeaders = false,
+    ShowVariationSelector = false,
   ) {
     if (
       Notation == null ||
@@ -1137,6 +1138,15 @@ class GameTree {
     let move_css = "";
     let pgn_container_vnodes = [];
     let vnode_types = [];
+    let variation_move_vnodes = [];
+    let variation_move_info = {
+      moveturns: [],
+      colors: [],
+      moves: [],
+      notepositions: [],
+    };
+    let variation_selector_panel = null;
+    let display_variation_selector_panel = false;
     let previous_onclick_handler = null;
 
     const dimensions = getDimensions(tmpboard);
@@ -1359,6 +1369,58 @@ class GameTree {
           vnode_types.push(
             tmpboard.turn() ? VNODE_SECOND_MOVE : VNODE_FIRST_MOVE,
           );
+          if (
+            ShowVariationSelector &&
+            tokens[i].Node.PreviousNode == this.CurrentMove
+          ) {
+            variation_move_info.colors.push("white");
+            variation_move_info.moves.push(tokens[i].Move.Move);
+            variation_move_info.moveturns.push(info_struct.moveturn == "white");
+            variation_move_info.notepositions.push("TopRight");
+            variation_move_vnodes.push(
+              m("p.variation-move-option", [
+                m(
+                  "p.move-number",
+                  `${Math.ceil(tokens[i].Move.HalfMoveNumber / 2)}${tokens[i].Move.MoverRound == 0 ? "." : "..."}`,
+                ),
+                m(
+                  "p.position-display-label.variation-selector",
+                  {
+                    onclick: previous_onclick_handler,
+                    onmouseenter: () => {
+                      const move = info_struct_pointer.moves.split(" ").pop();
+                      const move_index =
+                        variation_move_info.moves.indexOf(move);
+                      if (move_index < 0) {
+                        return;
+                      }
+                      let colors = variation_move_info.colors.slice();
+                      colors[move_index] = "blue";
+                      highlightMoveOnBoard(
+                        variation_move_info.moveturns,
+                        chessground,
+                        variation_move_info.moves,
+                        colors,
+                        variation_move_info.notepositions,
+                        true,
+                      );
+                    },
+                    onmouseleave: () => {
+                      highlightMoveOnBoard(
+                        variation_move_info.moveturns,
+                        chessground,
+                        variation_move_info.moves,
+                        variation_move_info.colors,
+                        variation_move_info.notepositions,
+                        true,
+                      );
+                    },
+                  },
+                  info_struct.text_content,
+                ),
+              ]),
+            );
+          }
         }
         if (tokens[i].Move.HideSubsequentMoves) {
           hidesubsequentmovelevel = 1;
@@ -1371,7 +1433,7 @@ class GameTree {
                   "Moves after this move are not displayed. Click here to show them.",
                 onclick: () => {
                   move_node.HideSubsequentMoves = false;
-                  updatePGNDivision(false);
+                  updatePGNDivision();
                 },
               },
               "...",
@@ -1560,7 +1622,20 @@ class GameTree {
     }
     tmpboard.delete();
 
+    display_variation_selector_panel =
+      ShowVariationSelector && variation_move_vnodes.length > 1;
+
+    if (display_variation_selector_panel) {
+      variation_selector_panel = m("div.variation-selector-panel", [
+        m("span.label", "Variation moves:"),
+        m("div.variation-moves-panel", variation_move_vnodes),
+      ]);
+    }
+
     if (Mode == "flat") {
+      if (display_variation_selector_panel) {
+        pgn_container_vnodes.push(variation_selector_panel);
+      }
       return m("div#pgndiv.board-display-san", pgn_container_vnodes);
     } else if (Mode == "tree-flat") {
       let stack = [];
@@ -1580,6 +1655,9 @@ class GameTree {
         } else {
           current_list.push(pgn_container_vnodes[i]);
         }
+      }
+      if (display_variation_selector_panel) {
+        current_list.push(variation_selector_panel);
       }
       return m("div#pgndiv.board-display-san", current_list);
     } else if (Mode == "tree-grid" || Mode == "grid") {
@@ -1668,6 +1746,9 @@ class GameTree {
       }
       if (current_move_element.move_number) {
         current_list.push(generate_move_element(current_move_element, true));
+      }
+      if (display_variation_selector_panel) {
+        current_list.push(variation_selector_panel);
       }
       return m("div#pgndiv.board-display-san", current_list);
     } else if (Mode == "tree-grid-half" || Mode == "grid-half") {
@@ -1773,8 +1854,14 @@ class GameTree {
       if (current_move_element.move_number) {
         current_list.push(generate_move_element(current_move_element, true));
       }
+      if (display_variation_selector_panel) {
+        current_list.push(variation_selector_panel);
+      }
       return m("div#pgndiv.board-display-san", current_list);
     } else {
+      if (display_variation_selector_panel) {
+        pgn_container_vnodes.push(variation_selector_panel);
+      }
       return m("div#pgndiv.board-display-san", pgn_container_vnodes);
     }
   }
@@ -3637,7 +3724,10 @@ document.addEventListener("onpageload", () => {
     // });
     movelist.addEventListener("contextmenu", (event) => {
       const element = event.target.closest(".position-display-label");
-      if (!element) {
+      if (!(element instanceof HTMLElement)) {
+        return;
+      }
+      if (element.classList.contains("variation-selector")) {
         return;
       }
       event.preventDefault();
@@ -3651,7 +3741,10 @@ document.addEventListener("onpageload", () => {
       "touchstart",
       (event) => {
         const element = event.target.closest(".position-display-label");
-        if (!element || event.touches.length != 1) {
+        if (!(element instanceof HTMLElement) || event.touches.length != 1) {
+          return;
+        }
+        if (element.classList.contains("variation-selector")) {
           return;
         }
         const touch = event.touches[0];
@@ -3808,6 +3901,7 @@ const App = () => {
 
   let pgn_show_headers = false;
   let pgn_show_symbols = true;
+  let pgn_show_variation_moves = true;
 
   const default_start_time = timing.DEFAULT_TIMING_SETTINGS.initial_time;
   const default_time_increment = timing.DEFAULT_TIMING_SETTINGS.increment;
@@ -3913,6 +4007,9 @@ const App = () => {
     }
     if (localStorage.getItem("PGNShowSymbols") == "false") {
       document.getElementById("pgnshowsymbols").click();
+    }
+    if (localStorage.getItem("PGNShowVariationMoves") == "false") {
+      document.getElementById("pgnshowvariationmoves").click();
     }
     if (localStorage.getItem("ShowMovesDialog") == "true") {
       document.getElementById("showmovediv").click();
@@ -8024,7 +8121,7 @@ const App = () => {
     auto_analysis_started = false;
     auto_analysis_handler.StopAnalysis();
     setAnalysisMode(false);
-    updatePGNDivision(false);
+    updatePGNDivision();
   };
 
   // Board editor piece palette: mirrors the options of the (hidden)
@@ -12712,6 +12809,27 @@ const App = () => {
               "div.setting",
               {
                 title:
+                  "When checked, display variation move selector at the bottom of move list panel if there are variation moves of current move.",
+                hidden: !advanced_pgn_mode,
+              },
+              [
+                m("span", "PGN: Show variation moves"),
+                m("input[type=checkbox]#pgnshowvariationmoves", {
+                  checked: pgn_show_variation_moves,
+                  onclick: () => {
+                    pgn_show_variation_moves = !pgn_show_variation_moves;
+                    localStorage.setItem(
+                      "PGNShowVariationMoves",
+                      pgn_show_variation_moves,
+                    );
+                  },
+                }),
+              ],
+            ),
+            m(
+              "div.setting",
+              {
+                title:
                   "If you cannot make your move on the board, you can open this dialog to make the move.",
               },
               [
@@ -14089,6 +14207,9 @@ const divPgnContainer = document.getElementById("pgn-container");
 const dropdownPGNStyle = document.getElementById("pgnstyle");
 const checkboxPGNShowHeaders = document.getElementById("pgnshowheaders");
 const checkboxPGNShowSymbols = document.getElementById("pgnshowsymbols");
+const checkboxPGNShowVariationMoves = document.getElementById(
+  "pgnshowvariationmoves",
+);
 const dropdownBoardCoordinate = document.getElementById("boardcoordinate");
 const checkboxFischerRandom = document.getElementById("isfischerrandommode");
 const checkBoxInnerCoordinate = document.getElementById(
@@ -14389,7 +14510,7 @@ document.addEventListener("themechange", (event) => {
     // Due to some unknown issues, updating PGN division during initBoard() will cause the board to have incorrect
     // game result and / or legal moves.
     if (!event.detail.skip_pgn_update) {
-      updatePGNDivision(false);
+      updatePGNDivision();
     }
     custom_themes.Render();
   }
@@ -14401,7 +14522,7 @@ document.addEventListener("gameend", (event) => {
       gametree.CurrentMove.Move.TextAfter =
         gametree.CurrentMove.Move.TextAfter.replace(/\[%end.*?\]/g, "");
       gametree.CurrentMove.Move.TextAfter += `[%end ${event.detail.result},${event.detail.reason}]`;
-      updatePGNDivision(false);
+      updatePGNDivision();
       chessground.cancelMove();
       updateChessground(false);
     }
@@ -16338,7 +16459,6 @@ function highlightMoveOnBoard(
       });
     }
   }
-  console.log(autoshapes);
   if (isautoshape) {
     chessground.setAutoShapes(autoshapes);
   } else {
@@ -16821,7 +16941,7 @@ new Module().then((loadedModule) => {
     pBoardOrientation.textContent = chessground.state.orientation;
     pBoardOrientation.click();
     updateInnerCoordinateColor(chessground);
-    updatePGNDivision(false);
+    updatePGNDivision();
     updateChessgroundSymbols();
   };
 
@@ -16846,7 +16966,7 @@ new Module().then((loadedModule) => {
   buttonMoveTreeClearComments.onclick = function () {
     if (!buttonMoveTreeClearComments.disabled) {
       gametree.ClearComments();
-      updatePGNDivision(false);
+      updatePGNDivision();
     }
   };
 
@@ -16862,7 +16982,7 @@ new Module().then((loadedModule) => {
   buttonMoveTreeCropBranch.onclick = function () {
     if (!buttonMoveTreeCropBranch.disabled) {
       gametree.RemoveNonCurrentMoveBranch();
-      updatePGNDivision(false);
+      updatePGNDivision();
     }
   };
 
@@ -16918,7 +17038,7 @@ new Module().then((loadedModule) => {
   buttonMoveTreeHideShow.onclick = function () {
     if (!buttonMoveTreeHideShow.disabled) {
       gametree.ShowOrHideCurrentMove();
-      updatePGNDivision(false);
+      updatePGNDivision();
     }
   };
 
@@ -16938,14 +17058,14 @@ new Module().then((loadedModule) => {
         result += `[%csl ${boardmarkers.csl}]`;
       }
       gametree.SetTextAfterOfCurrentMove(result);
-      updatePGNDivision(false);
+      updatePGNDivision();
     }
   };
 
   buttonMoveTreeRemoveVariations.onclick = function () {
     if (!buttonMoveTreeRemoveVariations.disabled) {
       gametree.RemoveVariationsOfCurrentMove();
-      updatePGNDivision(false);
+      updatePGNDivision();
     }
   };
 
@@ -16989,14 +17109,14 @@ new Module().then((loadedModule) => {
   buttonMoveTreeSetAsMainLine.onclick = function () {
     if (!buttonMoveTreeSetAsMainLine.disabled) {
       gametree.SetCurrentMoveBranchAsMainLine();
-      updatePGNDivision(false);
+      updatePGNDivision();
     }
   };
 
   buttonMoveTreeSetToMainBranch.onclick = function () {
     if (!buttonMoveTreeSetToMainBranch.disabled) {
       gametree.SetCurrentMoveToMainBranch();
-      updatePGNDivision(false);
+      updatePGNDivision();
     }
   };
 
@@ -17179,7 +17299,7 @@ new Module().then((loadedModule) => {
   buttonMoveTreeUncomment.onclick = function () {
     if (!buttonMoveTreeUncomment.disabled) {
       gametree.UncommentCurrentMove();
-      updatePGNDivision(false);
+      updatePGNDivision();
     }
   };
 
@@ -17201,7 +17321,7 @@ new Module().then((loadedModule) => {
         text_after += "[#]";
       }
       gametree.SetTextAfterOfCurrentMove(text_after);
-      updatePGNDivision(false);
+      updatePGNDivision();
     }
   };
 
@@ -17388,7 +17508,7 @@ new Module().then((loadedModule) => {
     }
     themedetector.SetOrientation(chessground.state.orientation);
 
-    updatePGNDivision(false);
+    updatePGNDivision();
 
     // Force coordinate recalculation to fix coordinate mapping issues
     // This addresses the bug where coordinates get messed up after game start
@@ -18116,7 +18236,7 @@ new Module().then((loadedModule) => {
   };
 
   dropdownNotationSystem.onchange = function () {
-    updatePGNDivision(false);
+    updatePGNDivision();
   };
 
   pRandomMoverGo.onclick = function () {
@@ -18290,7 +18410,7 @@ new Module().then((loadedModule) => {
         gametree.CurrentMove.Move.TextAfter + `[%end ${result},${termination}]`,
       );
     }
-    updatePGNDivision(false);
+    updatePGNDivision();
   };
 
   buttonPGNHeaderSave.onclick = function () {
@@ -18316,7 +18436,7 @@ new Module().then((loadedModule) => {
       inputPGNBlackName.value,
     );
     pgnHeader.classList.add("hidden");
-    updatePGNDivision(false);
+    updatePGNDivision();
   };
 
   buttonPGNHeaderCancel.onclick = function () {
@@ -18368,7 +18488,7 @@ new Module().then((loadedModule) => {
     }
     gametree.SetSymbolsOfCurrentMove(result);
     pgnSymbols.classList.add("hidden");
-    updatePGNDivision(false);
+    updatePGNDivision();
     updateChessgroundSymbols();
   };
 
@@ -18382,7 +18502,7 @@ new Module().then((loadedModule) => {
     } else {
       gametree.SetTextAfterOfCurrentMove(textareaPgnTextInput.value);
     }
-    updatePGNDivision(false);
+    updatePGNDivision();
     pgnText.classList.add("hidden");
   };
 
@@ -18396,19 +18516,23 @@ new Module().then((loadedModule) => {
         gametree.CurrentMove.Move.TextAfter.replace(/\[\%eval.*?\]/g, "");
     }
     gametree.CurrentMove.Move.TextAfter += `[%eval ${last_evaluation}]`;
-    updatePGNDivision(false);
+    updatePGNDivision();
   };
 
   dropdownPGNStyle.addEventListener("change", () => {
-    updatePGNDivision(false);
+    updatePGNDivision();
   });
 
   checkboxPGNShowHeaders.addEventListener("change", () => {
-    updatePGNDivision(false);
+    updatePGNDivision();
   });
 
   checkboxPGNShowSymbols.addEventListener("change", () => {
     updateChessgroundSymbols();
+  });
+
+  checkboxPGNShowVariationMoves.addEventListener("change", () => {
+    updatePGNDivision();
   });
 
   updateInnerCoordinateColor(chessground);
@@ -19471,6 +19595,7 @@ function getPgnDiv(board) {
       dropdownPGNStyle[dropdownPGNStyle.selectedIndex].value,
       chessground.state.orientation,
       checkboxPGNShowHeaders.checked,
+      checkboxPGNShowVariationMoves.checked,
     );
   }
 }
@@ -20138,7 +20263,7 @@ function updateChessground(apply_position) {
       textFen.value,
       textMoves.value,
     );
-    updatePGNDivision(false);
+    updatePGNDivision();
   }
 
   //if (labelPgn) labelPgn.innerText = getPgn(board);
