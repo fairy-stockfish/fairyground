@@ -405,3 +405,32 @@ cg-board piece.fading {
 cg-auto-pieces piece {
   opacity: 0.6;
 }
+
+/* Symbols */
+.cg-wrap .symbol-container {
+  position: absolute;
+  display: flex;
+  flex-direction: row-reverse;
+  transform: translate(50%, calc(-0.75 * var(--coord-font-size)));
+  width: fit-content;
+  height: fit-content;
+  z-index: 3;
+}
+
+.cg-wrap .symbol {
+  background-color: #888;
+  display: inline-flex;
+  color: #fff;
+  font-size: var(--coord-font-size);
+  border-radius: var(--coord-font-size);
+  width: calc(1.5 * var(--coord-font-size));
+  height: calc(1.5 * var(--coord-font-size));
+  justify-content: center;
+  align-items: center;
+  font-weight: 800;
+  text-wrap: nowrap;
+  overflow: hidden;
+  box-shadow: calc(0.2 * var(--coord-font-size))
+    calc(0.2 * var(--coord-font-size)) calc(0.5 * var(--coord-font-size))
+    rgba(0, 0, 0, 0.5);
+}

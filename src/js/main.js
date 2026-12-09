@@ -23,8 +23,7 @@ import * as fgs from "./savedGames.js";
 // Since fairyground does not have a backend, we use hash instead of query to store data in URL to bypass 2KB URL length limitation of web servers and CDNs
 function ParseFakeQuery() {
   const url = new URL(window.location.href.replace("#", "?"));
-  const query = new URLSearchParams(url.search);
-  return query;
+  return new URLSearchParams(url.search);
 }
 
 function GoToErrorPage(Title, Description) {
@@ -1104,6 +1103,7 @@ class GameTree {
         startingfen: "",
         moves: "",
         boardmarkers: "",
+        movemarkers: "",
       };
     }
     let fenitems = this.OriginalFEN.split(this.BlankSplitter);
@@ -1125,6 +1125,7 @@ class GameTree {
     let gameresult = "";
     let parsedtext;
     let boardmarkers = "";
+    let movemarkers = "";
     let hidesubsequentmovelevel = 0;
     let glyph = 0;
     let displaytextbefore = "";
@@ -1172,10 +1173,22 @@ class GameTree {
       vnode_types.push(VNODE_TITLE);
     }
 
+    parsedtext = moveutil.ParseTextActions(
+      this.MoveTree.RootNode.Move.TextAfter,
+    );
+    boardmarkers =
+      (parsedtext.get("cal") ?? "") + "," + (parsedtext.get("csl") ?? "");
+    movemarkers = parsedtext.get("cml") ?? "";
     info_struct.moveturn = tmpboard.turn() ? "white" : "black";
     info_struct.checked = getCheckSquares(tmpboard);
     info_struct.gameresult = getBoardResult(tmpboard);
     info_struct.startingfen = info_struct.fenstr = this.OriginalFEN;
+    if (boardmarkers.length > 1) {
+      info_struct.boardmarkers = boardmarkers;
+    }
+    if (movemarkers) {
+      info_struct.movemarkers = movemarkers;
+    }
 
     let _info_struct_pointer = info_struct;
     previous_onclick_handler = (event) => {
@@ -1347,10 +1360,30 @@ class GameTree {
             tmpboard.turn() ? VNODE_SECOND_MOVE : VNODE_FIRST_MOVE,
           );
         }
+        if (tokens[i].Move.HideSubsequentMoves) {
+          hidesubsequentmovelevel = 1;
+          let move_node = tokens[i].Move;
+          pgn_container_vnodes.push(
+            m(
+              "p.hide-subsequent-moves-sign",
+              {
+                title:
+                  "Moves after this move are not displayed. Click here to show them.",
+                onclick: () => {
+                  move_node.HideSubsequentMoves = false;
+                  updatePGNDivision(false);
+                },
+              },
+              "...",
+            ),
+          );
+          vnode_types.push(VNODE_INLINE_OBJECT);
+        }
         if (tokens[i].Move.TextAfter) {
           parsedtext = moveutil.ParseTextActions(tokens[i].Move.TextAfter);
           boardmarkers =
             (parsedtext.get("cal") ?? "") + "," + (parsedtext.get("csl") ?? "");
+          movemarkers = parsedtext.get("cml") ?? "";
           terminationstr = (parsedtext.get("end") ?? "").split(",");
           evalstr = parsedtext.get("eval") ?? "";
           text_css = parsedtext.get("css") ?? "";
@@ -1389,9 +1422,14 @@ class GameTree {
             }
             vnode_types.push(VNODE_INLINE_OBJECT);
           }
-          if (boardmarkers.length > 1) {
+          if (boardmarkers.length > 1 || movemarkers) {
             if (i > 0) {
-              info_struct.boardmarkers = boardmarkers;
+              if (boardmarkers.length > 1) {
+                info_struct.boardmarkers = boardmarkers;
+              }
+              if (movemarkers) {
+                info_struct.movemarkers = movemarkers;
+              }
             }
             pgn_container_vnodes.push(
               m("img.has-move-note-sign", {
@@ -1490,25 +1528,6 @@ class GameTree {
           }
         } else {
           displaytextafter = "";
-        }
-        if (tokens[i].Move.HideSubsequentMoves) {
-          hidesubsequentmovelevel = 1;
-          let move_node = tokens[i].Move;
-          pgn_container_vnodes.push(
-            m(
-              "p.hide-subsequent-moves-sign",
-              {
-                title:
-                  "Moves after this move are not displayed. Click here to show them.",
-                onclick: () => {
-                  move_node.HideSubsequentMoves = false;
-                  updatePGNDivision(false);
-                },
-              },
-              "...",
-            ),
-          );
-          vnode_types.push(VNODE_INLINE_OBJECT);
         }
       }
     }
@@ -3788,6 +3807,7 @@ const App = () => {
   let show_evaluation_history_graph = false;
 
   let pgn_show_headers = false;
+  let pgn_show_symbols = true;
 
   const default_start_time = timing.DEFAULT_TIMING_SETTINGS.initial_time;
   const default_time_increment = timing.DEFAULT_TIMING_SETTINGS.increment;
@@ -3890,6 +3910,9 @@ const App = () => {
     }
     if (localStorage.getItem("PGNShowHeaders") == "true") {
       document.getElementById("pgnshowheaders").click();
+    }
+    if (localStorage.getItem("PGNShowSymbols") == "false") {
+      document.getElementById("pgnshowsymbols").click();
     }
     if (localStorage.getItem("ShowMovesDialog") == "true") {
       document.getElementById("showmovediv").click();
@@ -12657,14 +12680,9 @@ const App = () => {
                 hidden: !advanced_pgn_mode,
               },
               [
-                m(
-                  "span",
-
-                  "PGN: Show headers",
-                ),
+                m("span", "PGN: Show headers"),
                 m("input[type=checkbox]#pgnshowheaders", {
                   checked: pgn_show_headers,
-                  disabled: !is_ready,
                   onclick: () => {
                     pgn_show_headers = !pgn_show_headers;
                     localStorage.setItem("PGNShowHeaders", pgn_show_headers);
@@ -12676,14 +12694,28 @@ const App = () => {
               "div.setting",
               {
                 title:
+                  "When checked, display symbols (?, !, ...) of current move on the board.",
+                hidden: !advanced_pgn_mode,
+              },
+              [
+                m("span", "PGN: Show symbols"),
+                m("input[type=checkbox]#pgnshowsymbols", {
+                  checked: pgn_show_symbols,
+                  onclick: () => {
+                    pgn_show_symbols = !pgn_show_symbols;
+                    localStorage.setItem("PGNShowSymbols", pgn_show_symbols);
+                  },
+                }),
+              ],
+            ),
+            m(
+              "div.setting",
+              {
+                title:
                   "If you cannot make your move on the board, you can open this dialog to make the move.",
               },
               [
-                m(
-                  "span",
-
-                  "Show moves dialog",
-                ),
+                m("span", "Show moves dialog"),
                 m("input[type=checkbox]#showmovediv", {
                   checked: select_move_dialog,
                   disabled: review_mode || board_setup_mode,
@@ -12701,11 +12733,7 @@ const App = () => {
                   "When checked, display evaluation history graph under move list panel.",
               },
               [
-                m(
-                  "span",
-
-                  "Show evaluation history graph",
-                ),
+                m("span", "Show evaluation history graph"),
                 m("input[type=checkbox]#showevalgraph", {
                   checked: show_evaluation_history_graph,
                   onclick: () => {
@@ -14060,6 +14088,7 @@ const buttonAnalyzeRecommendedMove = document.getElementById(
 const divPgnContainer = document.getElementById("pgn-container");
 const dropdownPGNStyle = document.getElementById("pgnstyle");
 const checkboxPGNShowHeaders = document.getElementById("pgnshowheaders");
+const checkboxPGNShowSymbols = document.getElementById("pgnshowsymbols");
 const dropdownBoardCoordinate = document.getElementById("boardcoordinate");
 const checkboxFischerRandom = document.getElementById("isfischerrandommode");
 const checkBoxInnerCoordinate = document.getElementById(
@@ -15173,6 +15202,50 @@ function parseBoardMarkers(boardmarkers, movercolor) {
   };
 }
 
+function parseMoveMarkers(movemarkers, movercolor) {
+  let notes = movemarkers.split(";");
+  let i = 0;
+  let color = "";
+  let note = "";
+  let moveturns = [];
+  let moves = [];
+  let colors = [];
+  let notepositions = [];
+  let moveturn = movercolor == "white";
+  for (i = 0; i < notes.length; i++) {
+    note = notes[i].trim();
+    if (note == "") {
+      continue;
+    }
+    if (note[0] == "Y") {
+      color = "yellow";
+    } else if (note[0] == "G") {
+      color = "green";
+    } else if (note[0] == "R") {
+      color = "red";
+    } else if (note[0] == "B") {
+      color = "blue";
+    } else if (note[0] == "K") {
+      color = "black";
+    } else if (note[0] == "W") {
+      color = "white";
+    } else {
+      continue;
+    }
+    note = note.substring(1);
+    moveturns.push(moveturn);
+    colors.push(color);
+    notepositions.push("TopRight");
+    moves.push(note);
+  }
+  return {
+    moves: moves,
+    colors: colors,
+    moveturns: moveturns,
+    notepositions: notepositions,
+  };
+}
+
 function onMoveElementClicked(info_struct, target) {
   chessground_mini.set({
     fen: info_struct.fenstr,
@@ -15183,19 +15256,23 @@ function onMoveElementClicked(info_struct, target) {
     notation: chessground.state.notation,
   });
   chessground_mini.setAutoShapes([]);
-  if (info_struct.boardmarkers) {
+  if (info_struct.boardmarkers || info_struct.movemarkers) {
     let parsedmarkers = parseBoardMarkers(
       info_struct.boardmarkers,
+      info_struct.moveturn,
+    );
+    let parsedmoves = parseMoveMarkers(
+      info_struct.movemarkers,
       info_struct.moveturn,
     );
     //The arrows can be drawed correctly only when the board is visible, so we have to wait for the browser rendering the board.
     window.setTimeout(() => {
       highlightMoveOnBoard(
-        parsedmarkers.moveturns,
+        parsedmarkers.moveturns.concat(parsedmoves.moveturns),
         chessground_mini,
-        parsedmarkers.moves,
-        parsedmarkers.colors,
-        parsedmarkers.notepositions,
+        parsedmarkers.moves.concat(parsedmoves.moves),
+        parsedmarkers.colors.concat(parsedmoves.colors),
+        parsedmarkers.notepositions.concat(parsedmoves.notepositions),
         true,
       );
     }, 100);
@@ -15305,6 +15382,7 @@ function parseUCIMovesToPreviewElements(
       startingfen: "",
       moves: "",
       boardmarkers: "",
+      movemarkers: "",
     };
   }
   let moves = ucimoves.trim().split(" ");
@@ -15983,6 +16061,74 @@ function filterMoves(
   return result;
 }
 
+function highlightSymbolOnBoard(
+  cg_wrap,
+  symbols,
+  square,
+  board_width,
+  board_height,
+  orientation,
+) {
+  if (
+    !(cg_wrap instanceof HTMLElement) ||
+    !Array.isArray(symbols) ||
+    typeof square != "string" ||
+    typeof board_width != "number" ||
+    typeof board_height != "number" ||
+    typeof orientation != "string"
+  ) {
+    throw TypeError();
+  }
+  const cg_container = cg_wrap.getElementsByTagName("cg-container")[0];
+  const file =
+    orientation == "white"
+      ? square.charCodeAt(0) - 97
+      : board_width - (square.charCodeAt(0) - 96);
+  const rank =
+    orientation == "white"
+      ? parseInt(square.substring(1)) - 1
+      : board_height - parseInt(square.substring(1));
+  if (!cg_container) {
+    return;
+  }
+  const cg_container_style = getComputedStyle(cg_container);
+  const cg_container_width = parseFloat(cg_container_style.width);
+  const cg_container_height = parseFloat(cg_container_style.height);
+  const symbol_container_top =
+    cg_container_height * ((board_height - 1 - rank) / board_height);
+  const symbol_container_right =
+    cg_container_width * ((board_width - 1 - file) / board_width);
+  const symbol_container =
+    cg_container.getElementsByClassName("symbol-container")[0];
+  if (symbol_container) {
+    symbol_container.remove();
+  }
+  if (symbols.length == 0) {
+    return;
+  }
+  let i = 0;
+  let symbol = "";
+  let nag = 0;
+  let new_symbol_container = document.createElement("div");
+  let symbol_element;
+  new_symbol_container.classList.add("symbol-container");
+  new_symbol_container.classList.add("inaccessable");
+  new_symbol_container.style.top = `${symbol_container_top}px`;
+  new_symbol_container.style.right = `${symbol_container_right}px`;
+  for (i = 0; i < symbols.length; i++) {
+    symbol = symbols[i].substring(1);
+    nag = parseInt(symbol);
+    if (nag >= 0 && nag < moveutil.NumericAnnotationGlyphs.length) {
+      symbol_element = document.createElement("p");
+      symbol_element.classList.add("symbol");
+      symbol_element.classList.add(`nag-${nag}`);
+      symbol_element.textContent = moveutil.NumericAnnotationGlyphs[nag];
+      new_symbol_container.appendChild(symbol_element);
+    }
+  }
+  cg_container.appendChild(new_symbol_container);
+}
+
 function highlightMoveOnBoard(
   moveturns,
   chessground,
@@ -16192,6 +16338,7 @@ function highlightMoveOnBoard(
       });
     }
   }
+  console.log(autoshapes);
   if (isautoshape) {
     chessground.setAutoShapes(autoshapes);
   } else {
@@ -16675,6 +16822,7 @@ new Module().then((loadedModule) => {
     pBoardOrientation.click();
     updateInnerCoordinateColor(chessground);
     updatePGNDivision(false);
+    updateChessgroundSymbols();
   };
 
   buttonUndo.onclick = function () {
@@ -18221,6 +18369,7 @@ new Module().then((loadedModule) => {
     gametree.SetSymbolsOfCurrentMove(result);
     pgnSymbols.classList.add("hidden");
     updatePGNDivision(false);
+    updateChessgroundSymbols();
   };
 
   buttonPgnSymbolsCancel.onclick = function () {
@@ -18256,6 +18405,10 @@ new Module().then((loadedModule) => {
 
   checkboxPGNShowHeaders.addEventListener("change", () => {
     updatePGNDivision(false);
+  });
+
+  checkboxPGNShowSymbols.addEventListener("change", () => {
+    updateChessgroundSymbols();
   });
 
   updateInnerCoordinateColor(chessground);
@@ -19934,6 +20087,35 @@ function updatePGNDivision(force_update = false, auto_scroll = true) {
   }
 }
 
+function updateChessgroundSymbols() {
+  if (
+    checkboxPGNShowSymbols.checked &&
+    gametree.CurrentMove != gametree.MoveTree.RootNode
+  ) {
+    let square = moveutil.ParseUCIMove(gametree.CurrentMove.Move.Move)[1];
+    if (square) {
+      let dimensions = getDimensions(board);
+      highlightSymbolOnBoard(
+        chessgroundEl,
+        gametree.CurrentMove.Move.Symbol,
+        square,
+        dimensions.width,
+        dimensions.height,
+        chessground.state.orientation,
+      );
+    }
+  } else {
+    highlightSymbolOnBoard(
+      chessgroundEl,
+      [],
+      "a1",
+      1,
+      1,
+      chessground.state.orientation,
+    );
+  }
+}
+
 function updateChessground(apply_position) {
   closePromotionChoice();
   const boardfenval = board.fen();
@@ -19979,24 +20161,6 @@ function updateChessground(apply_position) {
       },
     });
     displayHiddenDroppablePiece(board);
-    if (apply_position && gametree.CurrentMove.Move.TextAfter) {
-      let parsedtext = moveutil.ParseTextActions(
-        gametree.CurrentMove.Move.TextAfter,
-      );
-      let boardmarkers =
-        (parsedtext.get("cal") ?? "") + "," + (parsedtext.get("csl") ?? "");
-      if (boardmarkers.length > 1) {
-        let parsedmarkers = parseBoardMarkers(boardmarkers, getColor(board));
-        highlightMoveOnBoard(
-          parsedmarkers.moveturns,
-          chessground,
-          parsedmarkers.moves,
-          parsedmarkers.colors,
-          parsedmarkers.notepositions,
-          false,
-        );
-      }
-    }
   } else {
     if (dropdownVisualEffectPerspective.value == "alternate") {
       chessground.set({ animation: { enabled: false } });
@@ -20068,6 +20232,39 @@ function updateChessground(apply_position) {
   }
 
   chessground.setAutoShapes([]);
+
+  if (apply_position && gametree.CurrentMove.Move.TextAfter) {
+    let parsedtext = moveutil.ParseTextActions(
+      gametree.CurrentMove.Move.TextAfter,
+    );
+    let boardmarkers =
+      (parsedtext.get("cal") ?? "") + "," + (parsedtext.get("csl") ?? "");
+    let movemarkers = parsedtext.get("cml") ?? "";
+    if (boardmarkers.length > 1) {
+      let parsedmarkers = parseBoardMarkers(boardmarkers, getColor(board));
+      highlightMoveOnBoard(
+        parsedmarkers.moveturns,
+        chessground,
+        parsedmarkers.moves,
+        parsedmarkers.colors,
+        parsedmarkers.notepositions,
+        false,
+      );
+    }
+    if (movemarkers) {
+      let parsedmoves = parseMoveMarkers(movemarkers, getColor(board));
+      highlightMoveOnBoard(
+        parsedmoves.moveturns,
+        chessground,
+        parsedmoves.moves,
+        parsedmoves.colors,
+        parsedmoves.notepositions,
+        true,
+      );
+    }
+  }
+
+  updateChessgroundSymbols();
 
   getGameStatus(apply_position);
 }

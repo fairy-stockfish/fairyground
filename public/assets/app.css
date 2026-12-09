@@ -846,7 +846,7 @@ main.app {
 .pickbtn .picklabel .name {
   font-size: 14px;
   white-space: nowrap;
-  overflow: hidden;
+  overflow: visible;
   text-overflow: ellipsis;
   max-width: 220px;
 }
@@ -3210,6 +3210,32 @@ div.popup textarea {
   position: absolute;
   background: transparent;
   cursor: pointer;
+}
+
+/* ---------- symbols on board ---------- */
+
+.cg-wrap .symbol.nag-1 {
+  background-color: var(--good-move-color);
+}
+
+.cg-wrap .symbol.nag-2 {
+  background-color: var(--bad-move-color);
+}
+
+.cg-wrap .symbol.nag-3 {
+  background-color: var(--brilliant-move-color);
+}
+
+.cg-wrap .symbol.nag-4 {
+  background-color: var(--disastrous-move-color);
+}
+
+.cg-wrap .symbol.nag-5 {
+  background-color: var(--interesting-move-color);
+}
+
+.cg-wrap .symbol.nag-6 {
+  background-color: var(--dubious-move-color);
 }
 
 /* ---------- legacy hooks kept for compatibility ---------- */
