@@ -436,7 +436,7 @@ export class CustomThemeApp {
         }),
         m("div.custom-theme-actions", [
           m("input[type=file]", {
-            accept: ".png,.jpg,.jpeg,.bmp,.svg,.avif,.webp",
+            accept: "image/*",
             onchange: onchange,
           }),
           m(

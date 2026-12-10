@@ -2800,6 +2800,11 @@ const isSupported = () => {
       "localStorage is not available in current browser environment.",
     );
   }
+  if (typeof sessionStorage === "undefined") {
+    error_information.push(
+      "sessionStorage is not available in current browser environment.",
+    );
+  }
   if (typeof Worker === "undefined") {
     error_information.push(
       "Worker is not available in current browser environment.",
@@ -6917,12 +6922,22 @@ const App = () => {
         const css = custom_themes.GenerateCSS();
         const pgn = `${gametree.GetHeaderString("?", "?")}\n${gametree.ToString(ffish.Notation.SAN, true)}`;
         const ini = variants_ini_handler.Get(gametree.Variant) || null;
+        const orientation = board_orientation;
+        const notation = dropdownNotationSystem.selectedIndex;
+        const coordinate = dropdownBoardCoordinate.selectedIndex;
+        const move_list_style = dropdownPGNStyle.value;
+        const current_move_index = inputHalfMoveNumber.value;
         bc.postMessage({
           type: "SHARE",
           data: {
             css: css,
             pgn: pgn,
             ini: ini,
+            orientation: orientation,
+            notation: notation,
+            coordinate: coordinate,
+            move_list_style: move_list_style,
+            current_move_index: current_move_index,
           },
         });
         bc.close();
@@ -13145,6 +13160,7 @@ const App = () => {
             ]),
             m("input#user-graphics", {
               type: "file",
+              accept: "image/*",
               multiple: true,
               disabled: !is_ready || review_mode || board_setup_mode,
               onchange: onSelectUserGraphics,

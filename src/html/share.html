@@ -56,6 +56,12 @@
         color: var(--text);
         font-family: "JetBrains Mono";
       }
+
+      .share iframe {
+        position: relative;
+        left: 50%;
+        transform: translateX(-50%);
+      }
     </style>
     <base target="_blank" />
   </head>
@@ -88,6 +94,15 @@
 Copy the following link to share the playable board to others:</pre>
         <code id="playable-link" class="link"></code>
         <button id="copy-link" type="button">Copy link</button>
+        <button id="share-link" type="button">
+          Share game (Requires mobile platform)
+        </button>
+        <h2 class="bg-highlight">Share Embedded Board</h2>
+        <pre class="bg-highlight">
+Copy the following HTML code and embed it into webpage HTML to display the game on webpage:</pre>
+        <code id="embedded-code" class="link"></code>
+        <button id="copy-embedded-code" type="button">Copy code</button>
+        <div id="iframe-container"></div>
       </section>
     </main>
     <script src="./bundle_share.js"></script>
