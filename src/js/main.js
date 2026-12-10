@@ -14595,6 +14595,7 @@ for (i = 0; i < maxmultipvcount; i++) {
 }
 
 document.dispatchEvent(new Event("onpageload"));
+loadThemes.click();
 
 function convertChessgroundXKeyToSquare(key) {
   const ranks = [
@@ -16864,7 +16865,6 @@ new Module().then((loadedModule) => {
   }
   initBoard(dropdownVariant.value);
   sound_manager.SetVolume(parseFloat(rangeVolume.value));
-  loadThemes.click();
   LoadPositionVariant("server", null);
   ffishnotationobjects = [
     ffish.Notation.DEFAULT,
