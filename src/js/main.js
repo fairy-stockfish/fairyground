@@ -6994,6 +6994,8 @@ const App = () => {
             setTimeout(() => {
               loadGame(game_info, 1, retry_count + 1);
             }, 100);
+          } else {
+            window.alert(`Cannot load variant: ${variant}`);
           }
           return;
         }
@@ -13727,7 +13729,7 @@ const App = () => {
           ]),
           m("label.toggle", [
             m("input[type=checkbox]#withcompensationsymbol.box"),
-            m("span", "[=/∞] - With compensation for material deficit"),
+            m("span", "[=∞] - With compensation for material deficit"),
           ]),
           m("label.toggle", [
             m("input[type=checkbox]#counterplaysymbol.box"),
@@ -15339,7 +15341,7 @@ function parseBoardMarkers(boardmarkers, movercolor) {
   };
 }
 
-function parseMoveMarkers(movemarkers, movercolor) {
+function parseMoveMarkers(movemarkers) {
   let notes = movemarkers.split(";");
   let i = 0;
   let color = "";
@@ -15348,29 +15350,36 @@ function parseMoveMarkers(movemarkers, movercolor) {
   let moves = [];
   let colors = [];
   let notepositions = [];
-  let moveturn = movercolor == "white";
+  let if_first_mover = false;
   for (i = 0; i < notes.length; i++) {
     note = notes[i].trim();
     if (note == "") {
       continue;
     }
-    if (note[0] == "Y") {
+    if (note[0] == "0") {
+      if_first_mover = true;
+    } else if (note[0] == "1") {
+      if_first_mover = false;
+    } else {
+      continue;
+    }
+    if (note[1] == "Y") {
       color = "yellow";
-    } else if (note[0] == "G") {
+    } else if (note[1] == "G") {
       color = "green";
-    } else if (note[0] == "R") {
+    } else if (note[1] == "R") {
       color = "red";
-    } else if (note[0] == "B") {
+    } else if (note[1] == "B") {
       color = "blue";
-    } else if (note[0] == "K") {
+    } else if (note[1] == "K") {
       color = "black";
-    } else if (note[0] == "W") {
+    } else if (note[1] == "W") {
       color = "white";
     } else {
       continue;
     }
-    note = note.substring(1);
-    moveturns.push(moveturn);
+    note = note.substring(2);
+    moveturns.push(if_first_mover);
     colors.push(color);
     notepositions.push("TopRight");
     moves.push(note);
@@ -15398,10 +15407,7 @@ function onMoveElementClicked(info_struct, target) {
       info_struct.boardmarkers,
       info_struct.moveturn,
     );
-    let parsedmoves = parseMoveMarkers(
-      info_struct.movemarkers,
-      info_struct.moveturn,
-    );
+    let parsedmoves = parseMoveMarkers(info_struct.movemarkers);
     //The arrows can be drawed correctly only when the board is visible, so we have to wait for the browser rendering the board.
     window.setTimeout(() => {
       highlightMoveOnBoard(
@@ -17211,7 +17217,7 @@ new Module().then((loadedModule) => {
             checkboxAttackSymbol.checked = true;
             break;
           }
-          case "=/∞": {
+          case "=∞": {
             checkboxWithCompensationSymbol.checked = true;
             break;
           }
@@ -17620,6 +17626,9 @@ new Module().then((loadedModule) => {
   };
 
   dropdownSetPiece.onchange = function () {
+    if (!isBoardSetup.checked) {
+      return;
+    }
     if (dropdownSetPiece.value == "<move>") {
       chessground.set({
         movable: {
@@ -18488,7 +18497,7 @@ new Module().then((loadedModule) => {
       result.push("→");
     }
     if (checkboxWithCompensationSymbol.checked) {
-      result.push("=/∞");
+      result.push("=∞");
     }
     if (checkboxCounterplaySymbol.checked) {
       result.push("⇆");
@@ -20393,7 +20402,7 @@ function updateChessground(apply_position) {
       );
     }
     if (movemarkers) {
-      let parsedmoves = parseMoveMarkers(movemarkers, getColor(board));
+      let parsedmoves = parseMoveMarkers(movemarkers);
       highlightMoveOnBoard(
         parsedmoves.moveturns,
         chessground,

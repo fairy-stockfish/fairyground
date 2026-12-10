@@ -135,6 +135,9 @@ export class AutomaticAnalysisHandler {
         return "";
       }
     }
+    function move_annotation(best_move, is_first_mover) {
+      return `[%cml ${is_first_mover ? 0 : 1}B${best_move}]`;
+    }
     // is_first_mover refers to the player to move currently, not the player made the move previously
     const is_first_mover =
       ((this.InitialMover == "white" ? 0 : 1) + this.CurrentMoveIndex) % 2 == 0;
@@ -219,7 +222,7 @@ export class AutomaticAnalysisHandler {
               this.CurrentEvaluation.is_mate,
             ),
             "??",
-            `${text_style(0)}Blunder. ${this.UCIMoveToSanMoveCallback(pv_best_move, previous_moves)} is the best move. (Evaluation: ${previous_evaluation} → ${current_evaluation})`,
+            `${move_annotation(pv_best_move, !is_first_mover)}${text_style(0)}Blunder. ${this.UCIMoveToSanMoveCallback(pv_best_move, previous_moves)} is the best move. (Evaluation: ${previous_evaluation} → ${current_evaluation})`,
             this.PreviousEvaluation.pv,
             next_position_moves,
           );
@@ -230,7 +233,7 @@ export class AutomaticAnalysisHandler {
               this.CurrentEvaluation.is_mate,
             ),
             "?",
-            `${text_style(1)}Mistake. ${this.UCIMoveToSanMoveCallback(pv_best_move, previous_moves)} is the best move. (Evaluation: ${previous_evaluation} → ${current_evaluation})`,
+            `${move_annotation(pv_best_move, !is_first_mover)}${text_style(1)}Mistake. ${this.UCIMoveToSanMoveCallback(pv_best_move, previous_moves)} is the best move. (Evaluation: ${previous_evaluation} → ${current_evaluation})`,
             this.PreviousEvaluation.pv,
             next_position_moves,
           );
@@ -241,7 +244,7 @@ export class AutomaticAnalysisHandler {
               this.CurrentEvaluation.is_mate,
             ),
             "?!",
-            `${text_style(2)}Inaccuracy. ${this.UCIMoveToSanMoveCallback(pv_best_move, previous_moves)} is the best move. (Evaluation: ${previous_evaluation} → ${current_evaluation})`,
+            `${move_annotation(pv_best_move, !is_first_mover)}${text_style(2)}Inaccuracy. ${this.UCIMoveToSanMoveCallback(pv_best_move, previous_moves)} is the best move. (Evaluation: ${previous_evaluation} → ${current_evaluation})`,
             this.PreviousEvaluation.pv,
             next_position_moves,
           );

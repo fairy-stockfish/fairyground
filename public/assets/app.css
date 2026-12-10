@@ -1172,6 +1172,7 @@ button.favbtn.on {
 #chessground-board {
   margin-top: var(--coord-font-size);
   margin-bottom: var(--coord-font-size);
+  z-index: 1;
 }
 
 cg-board {
