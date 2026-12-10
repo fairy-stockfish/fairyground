@@ -157,7 +157,7 @@ if (window.location.hash == "") {
         "mov",
         `${move_list_style.includes("half") ? 1 : 0}`,
       );
-      fairyview_search.append("bol", "1110111");
+      fairyview_search.append("bol", "11101111");
       fetch(`assets/theme-ui-${theme}.css`)
         .then((response) => {
           if (!response.ok) {
