@@ -5,4 +5,4 @@
 silent|Silent||||
 thearst3rd|Thearst 3rd|assets/sound/thearst3rd/move.mp3|assets/sound/thearst3rd/capture.mp3|assets/sound/thearst3rd/check.mp3|assets/sound/thearst3rd/terminal.mp3
 chess|Chess|assets/sound/chess/move.mp3|assets/sound/chess/capture.mp3||assets/sound/chess/terminal.mp3
-shogi|Shogi|assets/sound/shogi/move.ogg|assets/sound/shogi/capture.ogg||
+shogi|Shogi|assets/sound/shogi/move.mp3|assets/sound/shogi/capture.mp3||
