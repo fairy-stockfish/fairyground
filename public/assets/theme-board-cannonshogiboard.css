@@ -1,5 +1,5 @@
 /* Aspect ratio = width / height */
-.cannonshogiboard.board9x9 .cg-wrap {
+.cannonshogiboard.board9x9 {
   --square-aspect-ratio: 0.916666;
 }
 

@@ -1,5 +1,5 @@
 /* Aspect ratio = width / height */
-.gorogoroboard.board5x6 .cg-wrap {
+.gorogoroboard.board5x6 {
   --square-aspect-ratio: 0.8666666;
 }
 

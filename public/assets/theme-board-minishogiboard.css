@@ -1,5 +1,5 @@
 /* Aspect ratio = width / height */
-.minishogiboard.board5x5 .cg-wrap {
+.minishogiboard.board5x5 {
   --square-aspect-ratio: 0.8666666;
 }
 

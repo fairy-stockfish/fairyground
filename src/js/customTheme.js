@@ -364,8 +364,7 @@ class CustomTheme {
     const style = this.ComputeStyle();
     const piece_characters = themeutil.PieceCharacters;
     let css = [
-      `.userdefinedboard{--dark-square-color:${style.get("dark")};--light-square-color:${style.get("light")}}`,
-      `.userdefinedboard .cg-wrap{--square-aspect-ratio:${this.SquareAspectRatio}}`,
+      `.userdefinedboard{--dark-square-color:${style.get("dark")};--light-square-color:${style.get("light")};--square-aspect-ratio:${this.SquareAspectRatio}}`,
     ];
     let query_selector = "";
     let i = 0;
