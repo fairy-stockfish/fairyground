@@ -120,7 +120,7 @@ if (window.location.hash == "") {
       };
       document.getElementById("app").hidden = false;
 
-      const fairyview_url = new URL("https://fairyview.vercel.app");
+      const fairyview_url = new URL("https://fairyview.pages.dev");
       const fairyview_search = new URLSearchParams();
 
       function on_css_url_ready() {

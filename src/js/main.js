@@ -3543,7 +3543,7 @@ function updateBoardSize(force) {
   scale = Math.max(scale, 0.3);
   const w = Math.round(w0 * scale);
   const h = Math.round(h0 * scale);
-  const inner_coordinate_font_size = Math.min(w / files, h / ranks) * 0.3;
+  const coordinate_font_size = Math.min(w / files, h / ranks) * 0.3;
   const key = `${files}x${ranks}:${pockets}:${w}x${h}`;
   if (!force && key == lastBoardSizeKey) {
     return;
@@ -3553,10 +3553,7 @@ function updateBoardSize(force) {
   wrap.style.height = `${h}px`;
   wrap.style.setProperty("--cg-width", `${w}px`);
   wrap.style.setProperty("--cg-height", `${h}px`);
-  wrap.style.setProperty(
-    "--coord-font-size",
-    `${inner_coordinate_font_size}px`,
-  );
+  wrap.style.setProperty("--coord-font-size", `${coordinate_font_size}px`);
   const mini_board_size_factor = 0.6;
   const w_mini = mini_board_size_factor * w;
   const h_mini = w_mini / aspect;
@@ -16813,6 +16810,8 @@ function onPositionSet() {
     textMoves.value = moves;
     updateChessground(true);
   }
+  buttonPassMove.disabled = !getPassMove(board);
+  buttonPlaceWall.disabled = !getWallPlacementMove(board);
   recordedmultipv = 1;
 }
 
@@ -17757,31 +17756,16 @@ new Module().then((loadedModule) => {
     ) {
       return;
     }
-    const moves = board
-      .legalMoves()
-      .trim()
-      .split(" ")
-      .filter((element) => {
-        if (typeof element != "string" || element.length < 4) {
-          return false;
-        }
-        const files = element.split(/[0-9]+/).filter((elem1) => {
-          return elem1 != "";
-        });
-        const ranks = element.split(/[a-z]+/).filter((elem1) => {
-          return elem1 != "";
-        });
-        return files[0] == files[1] && ranks[0] == ranks[1];
-      });
-    if (moves == null || moves.length == 0) {
+    const move = getPassMove(board);
+    if (move == null) {
       alert(
         "Cannot pass your turn currently. This variant does not allow passing or there are restrictions on passing your turn.",
       );
       return;
     }
     const passmove = {
-      orig: moves[0].match(/[a-z]+[0-9]+/g)[0],
-      dest: moves[0].match(/[a-z]+[0-9]+/g)[1],
+      orig: move.match(/[a-z]+[0-9]+/g)[0],
+      dest: move.match(/[a-z]+[0-9]+/g)[1],
     };
     if (passmove.orig == null || passmove.dest == null) {
       return;
@@ -17806,36 +17790,16 @@ new Module().then((loadedModule) => {
     ) {
       return;
     }
-    const moves = board
-      .legalMoves()
-      .trim()
-      .split(" ")
-      .filter((element) => {
-        if (
-          typeof element != "string" ||
-          element.length < 4 ||
-          !element.includes(",")
-        ) {
-          return false;
-        }
-        let elem = element.substring(0, element.indexOf(","));
-        const files = elem.split(/[0-9]+/).filter((elem1) => {
-          return elem1 != "";
-        });
-        const ranks = elem.split(/[a-z]+/).filter((elem1) => {
-          return elem1 != "";
-        });
-        return files[0] == files[1] && ranks[0] == ranks[1];
-      });
-    if (moves == null || moves.length == 0) {
+    const move = getWallPlacementMove(board);
+    if (move == null) {
       alert(
         "Cannot place a wall without moving currently. This variant does not allow walling or there are restrictions on walling without moving.",
       );
       return;
     }
     const wallmove = {
-      orig: moves[0].match(/[a-z]+[0-9]+/g)[0],
-      dest: moves[0].match(/[a-z]+[0-9]+/g)[1],
+      orig: move.match(/[a-z]+[0-9]+/g)[0],
+      dest: move.match(/[a-z]+[0-9]+/g)[1],
     };
     if (wallmove.orig == null || wallmove.dest == null) {
       return;
@@ -18908,6 +18872,38 @@ function UpdateVariantsPositionNameDropdown() {
     }
   }
   dropdownPositionVariantName.selectedIndex = -1;
+}
+
+function getPassMove(board) {
+  const moves = board.legalMoves().trim().split(" ");
+  let uci_move;
+  let i = 0;
+  for (i = 0; i < moves.length; i++) {
+    uci_move = moveutil.ParseUCIMove(moves[i]);
+    if (uci_move[0] == null) {
+      continue;
+    } else if (uci_move[0] == uci_move[1] && uci_move[3] == "") {
+      return moves[i];
+    }
+  }
+
+  return null;
+}
+
+function getWallPlacementMove(board) {
+  const moves = board.legalMoves().trim().split(" ");
+  let uci_move;
+  let i = 0;
+  for (i = 0; i < moves.length; i++) {
+    uci_move = moveutil.ParseUCIMove(moves[i]);
+    if (uci_move[0] == null) {
+      continue;
+    } else if (uci_move[0] == uci_move[1] && uci_move[3] != "") {
+      return moves[i];
+    }
+  }
+
+  return null;
 }
 
 function getGameStatus(showresult) {
