@@ -6916,7 +6916,8 @@ const App = () => {
     bc.onmessage = (event) => {
       const { type, data } = event.data;
       if (type == "GET_SHARE_INFO") {
-        const css = custom_themes.GenerateCSS();
+        current_theme.ResetAll();
+        const css = current_theme.GenerateCSS();
         const pgn = `${gametree.GetHeaderString("?", "?")}\n${gametree.ToString(ffish.Notation.SAN, true)}`;
         const ini = variants_ini_handler.Get(gametree.Variant) || null;
         const orientation = board_orientation;
@@ -14501,6 +14502,7 @@ let custom_themes = new customtheme.CustomThemeApp(
   divCustomThemeTable,
   themedetector,
 );
+let current_theme = new customtheme.CustomTheme(themedetector);
 let sound_manager = new soundthemes.SoundThemeManager();
 sound_manager.Load(() => {
   const dropdown = document.getElementById("dropdown-soundtheme");

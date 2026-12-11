@@ -48,7 +48,7 @@ function PieceIDToChessgroundCSSSelector(PieceID, Orientation) {
   }
 }
 
-class CustomTheme {
+export class CustomTheme {
   constructor(ThemeDetector) {
     if (!(ThemeDetector instanceof themeutil.ChessgroundThemeDetector)) {
       throw TypeError();
@@ -75,6 +75,9 @@ class CustomTheme {
     this.BoardImageURL = "";
     this.PieceImageURLsWhiteOrientation.clear();
     this.PieceImageURLsBlackOrientation.clear();
+    this.ResetSquareAspectRatio();
+    this.LightSquareColor = "";
+    this.DarkSquareColor = "";
   }
 
   SetBoardImage(FileBlob, OnFinishedCallback) {
@@ -513,7 +516,7 @@ export class CustomThemeApp {
           {
             type: "button",
             title:
-              "Click to reset all images to the images provided by the current theme. Images will change when you change board or piece theme.",
+              "Click to reset everything to the data provided by the current theme. Images will change when you change board or piece theme.",
             onclick: () => {
               this.CustomThemeHandler.ResetAll();
               this.Render();
