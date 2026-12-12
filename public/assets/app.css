@@ -2201,6 +2201,7 @@ evalnum {
   font-weight: 800;
   font-family: var(--font-mono);
   color: var(--accent);
+  cursor: help;
 }
 
 evalnum:after {
