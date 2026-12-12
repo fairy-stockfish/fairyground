@@ -72,7 +72,7 @@
 #https://github.com/fairy-stockfish/fairyground/issues
 
 
-*|meridaletters,cburnettletters,lettertiles,letters,blindfold,userdefined|
+*|meridaletters,cburnettletters,lettertiles,letters,blindfold|
 |merida,cburnett|blueboard,greenboard,brownboard,purpleboard,cobaltboard
 
 seirawan|seirawan|

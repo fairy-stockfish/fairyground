@@ -5,9 +5,9 @@
  * board and pieces displayed!
  */
 
- .cg-custom-below {
+.cg-custom-below {
   display: none !important;
- }
+}
 
 .cg-wrap {
   width: 640px;
@@ -18,18 +18,18 @@
 
 cg-helper {
   position: absolute;
-  width: calc(100% / var(--files,8));
-  padding-bottom: calc(100% / var(--files,8));
+  width: calc(100% / var(--files, 8));
+  padding-bottom: calc(100% / var(--files, 8));
   display: table; /* hack: round to full pixel size in chrome */
   bottom: 0;
 }
 
 cg-container {
   position: absolute;
-  width: 800%;
-  height: 800%;
   display: block;
-  bottom: 0;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
 }
 
 cg-board {
@@ -56,6 +56,7 @@ cg-board::before {
   background-position: center;
   background-repeat: no-repeat;
   transform-origin: center center;
+  image-rendering: crisp-edges;
 }
 
 .orientation-black cg-board::before {
@@ -66,22 +67,40 @@ cg-board square {
   position: absolute;
   top: 0;
   left: 0;
-  width: calc(100% / var(--files,8));
-  height: calc(100% / var(--ranks,8));
+  width: calc(100% / var(--files, 8));
+  height: calc(100% / var(--ranks, 8));
   pointer-events: none;
 }
 cg-board square.move-dest {
-  background: radial-gradient(rgba(20, 85, 30, 0.5) 22%, #208530 0, rgba(0, 0, 0, 0.3) 0, rgba(0, 0, 0, 0) 0);
+  background: radial-gradient(
+    rgba(20, 85, 30, 0.5) 22%,
+    #208530 0,
+    rgba(0, 0, 0, 0.3) 0,
+    rgba(0, 0, 0, 0) 0
+  );
   pointer-events: auto;
 }
 cg-board square.premove-dest {
-  background: radial-gradient(rgba(20, 30, 85, 0.5) 22%, #203085 0, rgba(0, 0, 0, 0.3) 0, rgba(0, 0, 0, 0) 0);
+  background: radial-gradient(
+    rgba(20, 30, 85, 0.5) 22%,
+    #203085 0,
+    rgba(0, 0, 0, 0.3) 0,
+    rgba(0, 0, 0, 0) 0
+  );
 }
 cg-board square.oc.move-dest {
-  background: radial-gradient(transparent 0%, transparent 80%, rgba(20, 85, 0, 0.3) 80%);
+  background: radial-gradient(
+    transparent 0%,
+    transparent 80%,
+    rgba(20, 85, 0, 0.3) 80%
+  );
 }
 cg-board square.oc.premove-dest {
-  background: radial-gradient(transparent 0%, transparent 80%, rgba(20, 30, 85, 0.2) 80%);
+  background: radial-gradient(
+    transparent 0%,
+    transparent 80%,
+    rgba(20, 30, 85, 0.2) 80%
+  );
 }
 cg-board square.move-dest:hover {
   background: rgba(20, 85, 30, 0.3);
@@ -97,7 +116,13 @@ cg-board square.selected {
   background-color: rgba(20, 85, 30, 0.5);
 }
 cg-board square.check {
-  background: radial-gradient(ellipse at center, rgba(255, 0, 0, 1) 0%, rgba(231, 0, 0, 1) 25%, rgba(169, 0, 0, 0) 89%, rgba(158, 0, 0, 0) 100%);
+  background: radial-gradient(
+    ellipse at center,
+    rgba(255, 0, 0, 1) 0%,
+    rgba(231, 0, 0, 1) 25%,
+    rgba(169, 0, 0, 0) 89%,
+    rgba(158, 0, 0, 0) 100%
+  );
 }
 cg-board square.current-premove {
   background-color: rgba(20, 30, 85, 0.5);
@@ -106,21 +131,23 @@ cg-board square.current-premove {
   position: absolute;
   top: 0;
   left: 0;
-  width: calc(100% / var(--files,8));
-  height: calc(100% / var(--ranks,8));
+  width: calc(100% / var(--files, 8));
+  height: calc(100% / var(--ranks, 8));
   background-size: cover;
+  background-position: center;
   z-index: 2;
   will-change: transform;
   pointer-events: none;
+  image-rendering: crisp-edges;
 }
-cg-board piece.dragging {
+.cg-wrap piece.dragging {
   cursor: move;
   z-index: 10;
 }
-cg-board piece.anim {
+.cg-wrap piece.anim {
   z-index: 8;
 }
-cg-board piece.fading {
+.cg-wrap piece.fading {
   z-index: 1;
   opacity: 0.5;
 }
@@ -130,7 +157,8 @@ cg-board piece.fading {
 .cg-wrap piece.ghost {
   opacity: 0.3;
 }
-.cg-wrap .cg-shapes, .cg-wrap .cg-custom-svgs {
+.cg-wrap .cg-shapes,
+.cg-wrap .cg-custom-svgs {
   overflow: hidden;
   position: absolute;
   top: 0px;
@@ -169,13 +197,13 @@ cg-board piece.fading {
   -ms-user-select: none;
   user-select: none;
   opacity: 1;
-  font-size: 14px;
+  font-size: var(--coord-font-size, 14px);
   font-weight: bold;
   font-family: "Arial";
 }
 .inner .cg-wrap coords {
   z-index: 1;
-  font-size: 18px;
+  font-size: var(--coord-font-size, 10px);
 }
 .cg-wrap.micro coords {
   display: none;
@@ -287,10 +315,10 @@ cg-board piece.fading {
 }
 
 .inner .cg-wrap coords coord.dark {
-  color: var(--dark-square-color,#000);
+  color: var(--dark-square-color, #000);
 }
 .inner .cg-wrap coords coord.light {
-  color: var(--light-square-color,#000);
+  color: var(--light-square-color, #000);
 }
 
 /* Drop variants */
@@ -304,7 +332,7 @@ cg-board piece.fading {
   width: calc(var(--pocketLength) * (var(--cg-width) / var(--files)));
   height: calc(var(--cg-height) / var(--ranks));
   border-radius: 3px;
-  box-shadow: 0 2px 3px rgba(0,0,0,0.3) inset;
+  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.3) inset;
   background: #888;
   white-space: nowrap;
   display: flex;
@@ -318,7 +346,8 @@ cg-board piece.fading {
 .pocket.bottom {
   margin-top: var(--pocketMargin);
 }
-.pocket square, .pocket nosquare {
+.pocket square,
+.pocket nosquare {
   flex: 0 0 calc(100% / var(--pocketLength));
   position: relative !important;
   pointer-events: none;
@@ -329,7 +358,7 @@ cg-board piece.fading {
   background-position: center;
   pointer-events: auto;
 }
-.pocket square.selected-square{
+.pocket square.selected-square {
   background-color: #14551e80 !important;
 }
 .pocket.usable square:first-child:hover {
@@ -352,11 +381,11 @@ cg-board piece.fading {
   will-change: transform;
   background-color: rgba(155, 199, 0, 0.41);
 }
-.pocket piece[data-nb='0'] {
+.pocket piece[data-nb="0"] {
   cursor: auto;
   opacity: 0.1;
 }
-.movemode .pocket piece[data-nb='0'] {
+.movemode .pocket piece[data-nb="0"] {
   cursor: inherit;
 }
 .pocket piece::after {
@@ -377,4 +406,33 @@ cg-board piece.fading {
 
 cg-auto-pieces piece {
   opacity: 0.6;
+}
+
+/* Symbols */
+.cg-wrap .symbol-container {
+  position: absolute;
+  display: flex;
+  flex-direction: row-reverse;
+  transform: translate(50%, calc(-0.75 * var(--coord-font-size)));
+  width: fit-content;
+  height: fit-content;
+  z-index: 3;
+}
+
+.cg-wrap .symbol {
+  background-color: #888;
+  display: inline-flex;
+  color: #fff;
+  font-size: var(--coord-font-size);
+  border-radius: var(--coord-font-size);
+  width: calc(1.5 * var(--coord-font-size));
+  height: calc(1.5 * var(--coord-font-size));
+  justify-content: center;
+  align-items: center;
+  font-weight: 800;
+  text-wrap: nowrap;
+  overflow: hidden;
+  box-shadow: calc(0.2 * var(--coord-font-size))
+    calc(0.2 * var(--coord-font-size)) calc(0.5 * var(--coord-font-size))
+    rgba(0, 0, 0, 0.5);
 }

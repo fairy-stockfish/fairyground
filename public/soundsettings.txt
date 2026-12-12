@@ -1,0 +1,8 @@
+#FairyGround Sound Settings File
+#Syntax:
+#<sound ID>|<display name>|[quiet move sound URL]|[capture move sound URL]|[check sound URL]|[end sound URL]
+
+silent|Silent||||
+thearst3rd|Thearst 3rd|assets/sound/thearst3rd/move.mp3|assets/sound/thearst3rd/capture.mp3|assets/sound/thearst3rd/check.mp3|assets/sound/thearst3rd/terminal.mp3
+chess|Chess|assets/sound/chess/move.mp3|assets/sound/chess/capture.mp3||assets/sound/chess/terminal.mp3
+shogi|Shogi|assets/sound/shogi/move.mp3|assets/sound/shogi/capture.mp3||

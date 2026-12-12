@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#1f7a86" />
+    <title>Share · fairyground</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" type="image/png" href="./assets/images/app/logo.png" />
+    <link rel="stylesheet" href="assets/app.css" />
+    <script>
+      // Apply the UI theme saved by the playground (default dark).
+      (function () {
+        var theme = null;
+        try {
+          theme = localStorage.getItem("UserSelectedUITheme");
+        } catch (e) {}
+        if (!theme || !/^[A-Za-z0-9_-]+$/.test(theme)) {
+          theme = "dark";
+        }
+        document.write(
+          '<link rel="stylesheet" href="assets/theme-ui-' + theme + '.css" />',
+        );
+      })();
+    </script>
+    <style>
+      .share {
+        max-width: 1000px;
+        margin: 0 auto;
+        padding: 28px 20px 60px;
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+      }
+
+      .share h1 {
+        font-size: 26px;
+        font-weight: 800;
+        letter-spacing: -0.01em;
+      }
+
+      .share h2 {
+        font-size: 12px;
+        font-weight: 800;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--muted);
+        margin-top: 10px;
+      }
+
+      .share code {
+        font-size: 12px;
+        overflow-x: scroll;
+        text-wrap: nowrap;
+        background-color: var(--surface);
+        color: var(--text);
+        font-family: "JetBrains Mono";
+      }
+
+      .share iframe {
+        position: relative;
+        left: 50%;
+        transform: translateX(-50%);
+      }
+
+      .share .warning {
+        color: var(--warn);
+        font-weight: 800;
+      }
+
+      .share .error {
+        color: var(--bad);
+        font-weight: 800;
+      }
+    </style>
+    <base target="_blank" />
+  </head>
+  <body>
+    <div id="pagebackground" class="pagebackground simple"></div>
+    <main id="app" class="app" hidden>
+      <header class="topbar">
+        <a class="brand" href="./" target="_self">
+          <img
+            class="mark"
+            src="./assets/images/app/logo.png"
+            alt=""
+            width="30"
+            height="30"
+          />
+          <span class="text">fairyground</span>
+        </a>
+        <nav class="topactions">
+          <a
+            class="btn ghost"
+            href="https://github.com/fairy-stockfish/fairyground"
+            >GitHub</a
+          >
+        </nav>
+      </header>
+      <section class="share">
+        <h1 class="bg-highlight">Share Game</h1>
+        <p id="link-length-500k" class="error bg-highlight" hidden>
+          Error: The link length has exceeded 500KB. Playable board will be
+          unable to share as the link will be truncated in the web address input
+          box.
+        </p>
+        <p id="link-length-80k" class="warning bg-highlight" hidden>
+          Warning: The link length has exceeded 80KB. Apple Safari will be
+          unable to open this link.
+        </p>
+        <p id="link-length-note" class="bg-highlight" hidden>
+          Note: To reduce link length, use custom images with smaller size and
+          avoid adding very long text to the PGN.
+        </p>
+        <h2 class="bg-highlight">Share Playable Board</h2>
+        <pre class="bg-highlight">
+Copy the following link to share the playable board to others:</pre>
+        <code id="playable-link" class="link"></code>
+        <button id="copy-link" type="button">Copy link</button>
+        <button id="share-link" type="button">
+          Share game (Requires mobile platform)
+        </button>
+        <h2 class="bg-highlight">Share Embedded Board</h2>
+        <pre class="bg-highlight">
+Copy the following HTML code and embed it into webpage HTML to display the game on webpage:</pre>
+        <code id="embedded-code" class="link"></code>
+        <button id="copy-embedded-code" type="button">Copy code</button>
+        <div id="iframe-container"></div>
+      </section>
+    </main>
+    <script src="./bundle_share.js"></script>
+  </body>
+</html>

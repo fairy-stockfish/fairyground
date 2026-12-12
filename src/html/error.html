@@ -22,16 +22,6 @@
           '<link rel="stylesheet" href="assets/theme-ui-' + theme + '.css" />',
         );
       })();
-
-      document.addEventListener("DOMContentLoaded", () => {
-        const params = new URLSearchParams(window.location.search);
-        const title = params.get("title");
-        const text = params.get("text");
-        document.getElementById("title").textContent = title || "Error";
-        document.getElementById("text").textContent =
-          text ||
-          "There is an error in fairyground. The page cannot be loaded.";
-      });
     </script>
     <style>
       .error {
@@ -57,10 +47,15 @@
         color: var(--muted);
         margin-top: 10px;
       }
+
+      .error pre {
+        white-space: pre-wrap;
+      }
     </style>
     <base target="_blank" />
   </head>
   <body>
+    <div id="pagebackground" class="pagebackground simple"></div>
     <main class="app">
       <header class="topbar">
         <a class="brand" href="./" target="_self">
@@ -82,9 +77,18 @@
         </nav>
       </header>
       <section class="error">
-        <h1 id="title">Error</h1>
-        <pre id="text"></pre>
+        <h1 id="title" class="bg-highlight">Error</h1>
+        <pre id="text" class="bg-highlight"></pre>
       </section>
     </main>
+    <script>
+      const parsed_url = new URL(window.location.href.replace("#", "?"));
+      const params = new URLSearchParams(parsed_url.search);
+      const title = params.get("title");
+      const text = params.get("text");
+      document.getElementById("title").textContent = title || "Error";
+      document.getElementById("text").textContent =
+        text || "There is an error in fairyground. The page cannot be loaded.";
+    </script>
   </body>
 </html>

@@ -1,13 +1,4 @@
-﻿if (window.fairyground) {
-} else {
-  throw TypeError(
-    'Namespace "fairyground" is not defined. Cannot transfer definitions to main page.',
-  );
-}
-
-window.fairyground.SavedGamesParsingFeature = { super: window.fairyground };
-
-const WhiteSpaceMatcher2 = new RegExp("[ ]+", "");
+﻿const WhiteSpaceMatcher2 = new RegExp("[ ]+", "");
 const LineFeedCarriageReturnMatcher2 = new RegExp("(\r\n)|(\r)", "g");
 const MateEvaluationFactor = 2147483647;
 const BracketStartMatcher = new RegExp("\\(|\\{", "");
@@ -15,8 +6,10 @@ const BracketEndMatcher = new RegExp("\\)|\\}", "");
 const MoveEvaluationCommentMatcher = new RegExp("\\!|\\?", "g");
 const MoveNumberMatcher = new RegExp("^[0-9]+\\.+$", "");
 const MoveNumberHeaderMatcher = new RegExp("^[0-9]+\\.+", "");
+const HeadingLineChangeMatcher = new RegExp("^\n+", "g");
+const TailingLineChangeMatcher = new RegExp("\n+$", "g");
 
-function RemovePGNNotes(PGNSANMove) {
+export function RemovePGNNotes(PGNSANMove) {
   if (typeof PGNSANMove != "string") {
     throw TypeError();
   }
@@ -38,9 +31,7 @@ function RemovePGNNotes(PGNSANMove) {
   return result;
 }
 
-window.fairyground.SavedGamesParsingFeature.RemovePGNNotes = RemovePGNNotes;
-
-function RemoveSANMoveNotes(MoveList) {
+export function RemoveSANMoveNotes(MoveList) {
   if (!Array.isArray(MoveList)) {
     throw TypeError();
   }
@@ -53,10 +44,7 @@ function RemoveSANMoveNotes(MoveList) {
   });
 }
 
-window.fairyground.SavedGamesParsingFeature.RemoveSANMoveNotes =
-  RemoveSANMoveNotes;
-
-function SetPosition(FEN, UCIMoves, Variant, Is960, PGNString, Headers) {
+export function SetPosition(FEN, UCIMoves, Variant, Is960, PGNString, Headers) {
   if (
     typeof FEN != "string" ||
     typeof UCIMoves != "string" ||
@@ -85,9 +73,11 @@ function SetPosition(FEN, UCIMoves, Variant, Is960, PGNString, Headers) {
   const move = document.getElementById("move");
   const setpos = document.getElementById("setpos");
   if (PGNString) {
-    pgnstring.value =
-      FEN + "\x01" + UCIMoves + "\x01" + PGNString + "\x01" + Headers;
-    pgnstring.click();
+    pgnstring.dispatchEvent(
+      new CustomEvent("setpos", {
+        detail: FEN + "\x01" + UCIMoves + "\x01" + PGNString + "\x01" + Headers,
+      }),
+    );
   } else {
     fen.value = FEN.trim();
     move.value = UCIMoves.trim();
@@ -96,99 +86,7 @@ function SetPosition(FEN, UCIMoves, Variant, Is960, PGNString, Headers) {
   return true;
 }
 
-window.fairyground.SavedGamesParsingFeature.SetPosition = SetPosition;
-
-function GetCurrentGameInformation(FFishJSLibrary) {
-  const fge = window.fairyground.BinaryEngineFeature;
-  const Variant =
-    document.getElementById("dropdown-variant").value == ""
-      ? "chess"
-      : document.getElementById("dropdown-variant").value;
-  const FEN = document.getElementById("fen").value.trim();
-  const UCIMoves = document.getElementById("move").value.trim();
-  const EngineWhite = document.getElementById("playwhite").checked;
-  const EngineBlack = document.getElementById("playblack").checked;
-  const GameEvent = "Fairy-Stockfish Playground match";
-  const Site = window.location.host;
-  const TimeoutSide = document.getElementById("timeoutside").value;
-  const Is960 = document.getElementById("isfischerrandommode").checked;
-  let whitename = "";
-  let blackname = "";
-  if (EngineWhite) {
-    if (fge.first_engine) {
-      whitename = fge.first_engine.Name;
-    } else {
-      whitename = "In browser Fairy-Stockfish";
-    }
-  } else {
-    whitename = "Human Player";
-  }
-  if (EngineBlack) {
-    if (fge.second_engine) {
-      blackname = fge.second_engine.Name;
-    } else {
-      blackname = "In browser Fairy-Stockfish";
-    }
-  } else {
-    blackname = "Human Player";
-  }
-  if (
-    FFishJSLibrary.variants().split(" ").includes(Variant) &&
-    FFishJSLibrary.validateFen(FEN, Variant, Is960) >= 0
-  ) {
-    let tmpboard = new FFishJSLibrary.Board(
-      Variant,
-      FEN == "" ? FFishJSLibrary.startingFen(Variant) : FEN,
-      Is960,
-    );
-    let moveslist = UCIMoves.split(WhiteSpaceMatcher2).slice().reverse();
-    if (moveslist.length == 1 && moveslist[0] == "") {
-    } else {
-      while (moveslist.length > 0) {
-        if (!tmpboard.push(moveslist.pop())) {
-          return null;
-        }
-      }
-    }
-    let Termination = "Normal";
-    if (
-      tmpboard.result() == "*" &&
-      tmpboard.result(true) == "*" &&
-      tmpboard.result(false) == "*"
-    ) {
-      Termination = "Unterminated";
-    }
-    let gameresult = tmpboard.result();
-    if (gameresult == "*") {
-      if (tmpboard.result(true) != "*") {
-        gameresult = tmpboard.result(true);
-      } else if (tmpboard.result(false) != "*") {
-        gameresult = tmpboard.result(true);
-      }
-    }
-    tmpboard.delete();
-    return {
-      Event: GameEvent,
-      Site: Site,
-      Date: new Date(),
-      FEN: FEN,
-      UCIMoves: UCIMoves,
-      Variant: Variant,
-      Is960: Is960,
-      FirstPlayerName: whitename,
-      SecondPlayerName: blackname,
-      Result: gameresult,
-      Termination: Termination,
-    };
-  } else {
-    return null;
-  }
-}
-
-window.fairyground.SavedGamesParsingFeature.GetCurrentGameInformation =
-  GetCurrentGameInformation;
-
-class Game {
+export class Game {
   constructor(
     Variant,
     FEN,
@@ -320,7 +218,7 @@ class Game {
       }
       result += `[FEN "${tmpboard.fen()}"]\n[Result "${GameResult}"]\n[Variant "${this.Is960 ? this.Variant + "960" : this.Variant}"]\n[Termination "${Termination}"]\n\n`;
       if (this.PGNString) {
-        result += this.PGNString;
+        result += `${this.PGNString.replace(HeadingLineChangeMatcher, "").replace(TailingLineChangeMatcher, "")}\n\n`;
       } else {
         result += tmpboard.variationSan(
           this.UCIMoves.join(" "),
@@ -411,9 +309,7 @@ class Game {
   }
 }
 
-window.fairyground.SavedGamesParsingFeature.Game = Game;
-
-class PortableGameNotation {
+export class PortableGameNotation {
   constructor(FileRawText, FFishJSLibrary) {
     if (typeof FileRawText != "string" && FileRawText !== undefined) {
       throw TypeError();
@@ -454,7 +350,7 @@ class PortableGameNotation {
         Is960,
       );
       let result = "";
-      let moveslist = RemovePGNNotes(SANMoves)
+      let moveslist = RemovePGNNotes(SANMoves.replace(/\n/g, " "))
         .split(WhiteSpaceMatcher2)
         .reverse()
         .filter((val) => {
@@ -631,7 +527,7 @@ class PortableGameNotation {
       "\n",
     ).split("\n");
     for (i = 0; i < rawText.length; i++) {
-      if (rawText[i].startsWith("#") || rawText[i] == "") {
+      if (rawText[i].startsWith("#")) {
         continue;
       } else if (rawText[i].startsWith("[") && rawText[i].endsWith("]")) {
         let text = rawText[i].slice(1).slice(0, -1);
@@ -798,7 +694,9 @@ class PortableGameNotation {
         }
       } else if (ParserStarts) {
         ParserState = 0;
-        SANMoves += " " + rawText[i];
+        SANMoves += "\n" + rawText[i];
+      } else if (rawText[i] == "") {
+        continue;
       } else {
         console.warn(
           `At line ${i + 1} of PGN file: Syntax Error: A PGN file must begin with configuration entries.`,
@@ -880,10 +778,7 @@ class PortableGameNotation {
   }
 }
 
-window.fairyground.SavedGamesParsingFeature.PortableGameNotation =
-  PortableGameNotation;
-
-class ExtendedPositionDescription {
+export class ExtendedPositionDescription {
   constructor(FileRawText, FFishJSLibrary) {
     if (typeof FileRawText != "string" && FileRawText !== undefined) {
       throw TypeError();
@@ -1121,10 +1016,7 @@ class ExtendedPositionDescription {
   }
 }
 
-window.fairyground.SavedGamesParsingFeature.ExtendedPositionDescription =
-  ExtendedPositionDescription;
-
-class GameDisplayTable {
+export class GameDisplayTable {
   constructor(GlobalGameList) {
     if (!Array.isArray(GlobalGameList)) {
       throw TypeError();
@@ -1313,7 +1205,7 @@ class GameDisplayTable {
     let applypos = document.createElement("button");
     let applypostext = document.createTextNode("Set Position");
     applypos.appendChild(applypostext);
-    applypos.onclick = function () {
+    applypos.onclick = () => {
       if (
         SetPosition(
           GameObject.FEN,
@@ -1558,9 +1450,7 @@ class GameDisplayTable {
   }
 }
 
-window.fairyground.SavedGamesParsingFeature.GameDisplayTable = GameDisplayTable;
-
-function ShowPGNOrEPDFileUI(GameList, FFishJSLibrary) {
+export function ShowPGNOrEPDFileUI(GameList, FFishJSLibrary, CurrentGame) {
   if (!Array.isArray(GameList) || FFishJSLibrary == null) {
     throw TypeError();
   }
@@ -1602,7 +1492,7 @@ function ShowPGNOrEPDFileUI(GameList, FFishJSLibrary) {
   operationdiv.appendChild(filetext);
   let openfile = document.createElement("input");
   openfile.type = "file";
-  openfile.onchange = function (event) {
+  openfile.onchange = (event) => {
     const selected = event.currentTarget.files[0];
     if (selected) {
       const name = selected.name;
@@ -1617,7 +1507,7 @@ function ShowPGNOrEPDFileUI(GameList, FFishJSLibrary) {
         }
       }
       let reader = new FileReader();
-      reader.onload = function () {
+      reader.onload = () => {
         console.log(reader.result);
         if (name.endsWith(".pgn")) {
           let PGNObj = new PortableGameNotation(reader.result, FFishJSLibrary);
@@ -1644,7 +1534,7 @@ function ShowPGNOrEPDFileUI(GameList, FFishJSLibrary) {
   cleargames.classList.add("ripple");
   let cleargamestext = document.createTextNode("Clear List");
   cleargames.appendChild(cleargamestext);
-  cleargames.onclick = function () {
+  cleargames.onclick = () => {
     while (GameList.length > 0) {
       GameList.pop();
     }
@@ -1654,45 +1544,21 @@ function ShowPGNOrEPDFileUI(GameList, FFishJSLibrary) {
   addtolist.classList.add("ripple");
   let addtolisttext = document.createTextNode("Add Current Game To List");
   addtolist.appendChild(addtolisttext);
-  addtolist.onclick = function () {
-    const info = GetCurrentGameInformation(FFishJSLibrary);
-    if (info == null) {
-      window.alert(
-        "There are invalid FEN, moves or variant name in the current game.",
-      );
-      return;
+  addtolist.onclick = () => {
+    if (CurrentGame instanceof Game) {
+      GameList.push(CurrentGame);
+      table.InitializeTable();
+      table.AddRows(GameList);
     }
-    let gameobj = new Game(
-      info.Variant,
-      info.FEN,
-      info.UCIMoves,
-      info.Result,
-      info.Event,
-      info.Site,
-      info.Date,
-      1,
-      info.FirstPlayerName,
-      info.SecondPlayerName,
-      0,
-      0,
-      "0000",
-      "0000",
-      0.0,
-      info.Termination,
-      info.Is960,
-    );
-    GameList.push(gameobj);
-    table.InitializeTable();
-    table.AddRows(GameList);
   };
   let savetopgn = document.createElement("button");
   savetopgn.classList.add("ripple");
   let savetopgntext = document.createTextNode("Save PGN");
   savetopgn.appendChild(savetopgntext);
-  savetopgn.onclick = function () {
+  savetopgn.onclick = () => {
     let filecontent = "";
     table.GameList.forEach((val) => {
-      filecontent += `${val.ToPortableGameNotation(FFishJSLibrary)}\n`;
+      filecontent += `${val.ToPortableGameNotation(FFishJSLibrary)}\n\n`;
     });
     DownloadFile(filecontent, "PortableGameNotation.pgn", "text/plain");
   };
@@ -1700,7 +1566,7 @@ function ShowPGNOrEPDFileUI(GameList, FFishJSLibrary) {
   savetoepd.classList.add("ripple");
   let savetoepdtext = document.createTextNode("Save EPD");
   savetoepd.appendChild(savetoepdtext);
-  savetoepd.onclick = function () {
+  savetoepd.onclick = () => {
     let filecontent = "";
     table.GameList.forEach((val) => {
       filecontent += `${val.ToExtendedPositionDescription(FFishJSLibrary)}\n`;
@@ -1712,7 +1578,7 @@ function ShowPGNOrEPDFileUI(GameList, FFishJSLibrary) {
   close.id = "pgnepd-close";
   let closetext = document.createTextNode("Close");
   close.appendChild(closetext);
-  close.onclick = function () {
+  close.onclick = () => {
     document.dispatchEvent(
       new CustomEvent("uilayoutchange", { detail: { message: null } }),
     );
@@ -1797,7 +1663,7 @@ function ShowPGNOrEPDFileUI(GameList, FFishJSLibrary) {
   search.classList.add("ripple");
   let searchtext = document.createTextNode("Search");
   search.appendChild(searchtext);
-  search.onclick = function () {
+  search.onclick = () => {
     if (searchbox.value == "") {
       table.InitializeTable();
       table.AddRows(GameList);
@@ -1812,7 +1678,7 @@ function ShowPGNOrEPDFileUI(GameList, FFishJSLibrary) {
       );
     }
   };
-  searchbox.onkeyup = function (event) {
+  searchbox.onkeyup = (event) => {
     if (event.keyCode == 13) {
       search.click();
     }
@@ -1839,6 +1705,3 @@ function ShowPGNOrEPDFileUI(GameList, FFishJSLibrary) {
   );
   document.dispatchEvent(new Event("initializeripples"));
 }
-
-window.fairyground.SavedGamesParsingFeature.ShowPGNOrEPDFileUI =
-  ShowPGNOrEPDFileUI;

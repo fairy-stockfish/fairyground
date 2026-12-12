@@ -1,4 +1,4 @@
-import * as moveutil from "./move.js";
+import * as boardutil from "./boardImageUtil.js";
 
 const FORWARD = 0;
 const BACKWARD = 1;
@@ -116,255 +116,166 @@ function IsImageURLValid(ImageURL) {
   return ImageURL.length > 0;
 }
 
-function ParseFEN(fen) {
-  if (typeof fen != "string") {
-    throw TypeError;
-  }
-  let i = 0;
-  let j = 0;
-  const pieceprefixes = ["+", "|"];
-  const piecesuffixes = ["~"];
-  const specialpieces = ["*"];
-  let boardwidth = 0;
-  let boardheight = 0;
-  let chcode = 0;
-  let ParserState = -1;
-  let pieces = [];
-  let piececolor = "";
-  let pieceid = "";
-  let firstrow = true;
-  let columncount = 0;
-  let prefix = "";
-  let suffix = "";
-  let blankcount = 0;
-  let ch;
-  const fenelem = fen.split(/[ ]+/);
-  const position = fenelem[0];
-  for (i = 0; i < position.length; i++) {
-    ch = position[i];
-    chcode = ch.charCodeAt(0);
-    if (ParserState == -1) {
-      //Initial state
-      if (chcode >= 65 && chcode <= 90) {
-        boardheight = 1;
-        columncount++;
-        piececolor = "white";
-        pieceid = String.fromCharCode(chcode + 32);
-        ParserState = 1;
-      } else if (chcode >= 97 && chcode <= 122) {
-        boardheight = 1;
-        columncount++;
-        piececolor = "black";
-        pieceid = ch;
-        ParserState = 1;
-      } else if (chcode >= 48 && chcode <= 57) {
-        boardheight = 1;
-        blankcount = parseInt(ch);
-        ParserState = 0;
-      } else if (pieceprefixes.includes(ch)) {
-        if (prefix.includes(ch)) {
-          console.warn(
-            `Duplicated piece prefix "${ch}" at char ${i + 1} of FEN.`,
-          );
-          return null;
-        }
-        boardheight = 1;
-        prefix += ch;
-        ParserState = 0;
-      } else if (specialpieces.includes(ch)) {
-        columncount++;
-        boardheight = 1;
-        pieces.push({ role: ch, color: null, prefix: null, suffix: null });
-        ParserState = 0;
-      } else {
-        console.warn(`Illegal character "${ch}" at char ${i + 1} of FEN.`);
-        return null;
-      }
-    } else if (ParserState == 0) {
-      //Main state
-      if (blankcount > 0 && (chcode < 48 || chcode > 57)) {
-        for (j = 0; j < blankcount; j++) {
-          pieces.push({ role: null, color: null, prefix: null, suffix: null });
-        }
-        columncount += blankcount;
-        blankcount = 0;
-      }
-      if (chcode >= 65 && chcode <= 90) {
-        piececolor = "white";
-        pieceid = String.fromCharCode(chcode + 32);
-        columncount++;
-        ParserState = 1;
-      } else if (chcode >= 97 && chcode <= 122) {
-        piececolor = "black";
-        pieceid = ch;
-        columncount++;
-        ParserState = 1;
-      } else if (chcode >= 48 && chcode <= 57) {
-        if (prefix.length > 0) {
-          console.warn(
-            `Illegal prefix "${prefix}" describing empty squares at char ${i + 1} of FEN.`,
-          );
-          return null;
-        }
-        blankcount = blankcount * 10 + parseInt(ch);
-        prefix = "";
-        suffix = "";
-      } else if (pieceprefixes.includes(ch)) {
-        if (prefix.includes(ch)) {
-          console.warn(
-            `Duplicated piece prefix "${ch}" at char ${i + 1} of FEN.`,
-          );
-          return null;
-        }
-        prefix += ch;
-      } else if (specialpieces.includes(ch)) {
-        if (prefix.length > 0) {
-          console.warn(
-            `Illegal prefix "${prefix}" describing special piece at char ${i + 1} of FEN.`,
-          );
-          return null;
-        }
-        columncount++;
-        pieces.push({ role: ch, color: null, prefix: null, suffix: null });
-      } else if (ch == "/") {
-        if (firstrow) {
-          boardwidth = columncount;
-          firstrow = false;
-        } else if (columncount != boardwidth) {
-          console.warn(
-            `Column count mismatch at row ${boardheight}. Expected: ${boardwidth}, Actual: ${columncount}`,
-          );
-          return null;
-        }
-        columncount = 0;
-        boardheight++;
-        if (prefix.length > 0) {
-          console.warn(
-            `Illegal prefix "${prefix}" at end of row at char ${i + 1} of FEN.`,
-          );
-          return null;
-        }
-      } else {
-        console.warn(`Illegal character "${ch}" at char ${i + 1} of FEN.`);
-        return null;
-      }
-    } else if (ParserState == 1) {
-      //Parsing suffixes
-      if (piecesuffixes.includes(ch)) {
-        suffix += ch;
-      } else {
-        pieces.push({
-          role: pieceid,
-          color: piececolor,
-          prefix: prefix,
-          suffix: suffix,
-        });
-        prefix = "";
-        suffix = "";
-        i--;
-        ParserState = 0;
-      }
-    }
-  }
-  if (ParserState == 0) {
-    if (blankcount > 0) {
-      for (j = 0; j < blankcount; j++) {
-        pieces.push({ role: null, color: null, prefix: null, suffix: null });
-      }
-      columncount += blankcount;
-    }
-  } else if (ParserState == 1) {
-    pieces.push({
-      role: pieceid,
-      color: piececolor,
-      prefix: prefix,
-      suffix: suffix,
-    });
-    prefix = "";
-  }
-  if (firstrow) {
-    boardwidth = columncount;
-  } else if (columncount != boardwidth) {
-    console.warn(
-      `Column count mismatch at row ${boardheight}. Expected: ${boardwidth}, Actual: ${columncount}`,
-    );
-    return null;
-  }
-  if (prefix.length > 0) {
-    console.warn(
-      `Illegal prefix "${prefix}" at end of row at char ${i + 1} of FEN.`,
-    );
-    return null;
-  }
-  return pieces;
-}
-
-function GetBoardAndPocket(FEN) {
-  if (typeof FEN != "string") {
-    throw TypeError();
-  }
-  let fenpieces = FEN.split(" ")[0];
-  let index = fenpieces.indexOf("[");
-  let index2 = fenpieces.indexOf("]");
-  if (index >= 0 && index2 > index) {
-    return {
-      board: fenpieces.substring(0, index),
-      pocket: fenpieces.substring(index + 1, index2),
-    };
-  } else {
-    return { board: fenpieces, pocket: "" };
-  }
-}
-
-function ConvertSquareToCoordinate(Square, BoardHeight) {
-  if (typeof Square != "string" || typeof BoardHeight != "number") {
-    throw TypeError();
-  }
-  let x = Square.charCodeAt(0) - 97;
-  let y = BoardHeight - parseInt(Square.substring(1));
-  if (x >= 0 && x <= 25 && y >= 0) {
-    return { x: x, y: y };
-  } else {
-    return { x: -1, y: -1 };
-  }
-}
-
-function ConvertMoveToCoordinate(UCIMove, BoardHeight) {
-  if (typeof UCIMove != "string" || typeof BoardHeight != "number") {
-    throw TypeError();
-  }
-  let move = moveutil.ParseUCIMove(UCIMove);
-  let from = move[0];
-  let to = move[1];
-  if (typeof from == "string" && typeof to == "string") {
-    let from_sq = ConvertSquareToCoordinate(from, BoardHeight);
-    let to_sq = ConvertSquareToCoordinate(to, BoardHeight);
-    return {
-      from_x: from_sq.x,
-      from_y: from_sq.y,
-      to_x: to_sq.x,
-      to_y: to_sq.y,
-    };
-  } else {
-    return { from_x: -1, from_y: -1, to_x: -1, to_y: -1 };
-  }
-}
-
-function CoordinateListIncludes(CoordinateList, X, Y) {
+function DrawMarkersOnBoard(
+  CanvasContext2D,
+  FlipBoard,
+  BoardWidth,
+  BoardHeight,
+  SquarePixelWidth,
+  SquarePixelHeight,
+  BoardStartX,
+  BoardStartY,
+  StrokeMarkers,
+  ArrowMarkers,
+) {
   if (
-    !(CoordinateList instanceof Array) ||
-    typeof X != "number" ||
-    typeof Y != "number"
+    !(CanvasContext2D instanceof CanvasRenderingContext2D) ||
+    typeof FlipBoard != "boolean" ||
+    typeof BoardWidth != "number" ||
+    typeof BoardHeight != "number" ||
+    typeof SquarePixelWidth != "number" ||
+    typeof SquarePixelHeight != "number" ||
+    typeof BoardStartX != "number" ||
+    typeof BoardStartY != "number" ||
+    typeof StrokeMarkers != "string" ||
+    typeof ArrowMarkers != "string"
   ) {
     throw TypeError();
   }
-  let i = 0;
-  for (i = 0; i < CoordinateList.length; i++) {
-    if (CoordinateList[i].x == X && CoordinateList[i].y == Y) {
-      return true;
-    }
+  const markers = boardutil.ParseBoardMarkers(StrokeMarkers, ArrowMarkers);
+  const scale_ratio = SquarePixelHeight / SquarePixelWidth;
+  const scale_ratio_inv = SquarePixelWidth / SquarePixelHeight;
+  let i = 0,
+    j = 0;
+  let x = 0,
+    y = 0,
+    x2 = 0,
+    y2 = 0;
+  let index_x = 0,
+    index_y = 0;
+  CanvasContext2D.globalAlpha = 0.6;
+  for (i = 0; i < markers.strokes.length; i++) {
+    index_x = FlipBoard
+      ? BoardWidth - 1 - markers.strokes[i].pos_x
+      : markers.strokes[i].pos_x;
+    index_y = FlipBoard
+      ? BoardHeight - 1 - markers.strokes[i].pos_y
+      : markers.strokes[i].pos_y;
+    x = BoardStartX + (index_x + 0.5) * SquarePixelWidth;
+    y = BoardStartY + (BoardHeight - 1 - index_y + 0.5) * SquarePixelHeight;
+    CanvasContext2D.strokeStyle = markers.strokes[i].color;
+    CanvasContext2D.lineWidth = SquarePixelWidth * 0.06;
+    CanvasContext2D.setTransform(1, 0, 0, scale_ratio, 0, 0);
+    CanvasContext2D.beginPath();
+    CanvasContext2D.arc(
+      x,
+      y * scale_ratio_inv,
+      SquarePixelWidth * 0.94 * 0.5,
+      0,
+      2 * Math.PI,
+    );
+    CanvasContext2D.stroke();
+    CanvasContext2D.setTransform(1, 0, 0, 1, 0, 0);
+    CanvasContext2D.strokeStyle = "";
+    CanvasContext2D.lineWidth = "";
   }
-  return false;
+  const arrow_line_half_width =
+    ((SquarePixelWidth + SquarePixelHeight) / 2) * 0.08;
+  let A = 0;
+  let B = 0;
+  let C = 0;
+  let normal_vector_length = 0;
+  let normalized_normal_vector_x = 0;
+  let normalized_normal_vector_y = 0;
+  let directional_vector_length = 0;
+  let directional_normal_vector_x = 0;
+  let directional_normal_vector_y = 0;
+  let points_x = [];
+  let points_y = [];
+  for (i = 0; i < markers.arrows.length; i++) {
+    index_x = FlipBoard
+      ? BoardWidth - 1 - markers.arrows[i].start_pos_x
+      : markers.arrows[i].start_pos_x;
+    index_y = FlipBoard
+      ? BoardHeight - 1 - markers.arrows[i].start_pos_y
+      : markers.arrows[i].start_pos_y;
+    x = BoardStartX + (index_x + 0.5) * SquarePixelWidth;
+    y = BoardStartY + (BoardHeight - 1 - index_y + 0.5) * SquarePixelHeight;
+    index_x = FlipBoard
+      ? BoardWidth - 1 - markers.arrows[i].end_pos_x
+      : markers.arrows[i].end_pos_x;
+    index_y = FlipBoard
+      ? BoardHeight - 1 - markers.arrows[i].end_pos_y
+      : markers.arrows[i].end_pos_y;
+    x2 = BoardStartX + (index_x + 0.5) * SquarePixelWidth;
+    y2 = BoardStartY + (BoardHeight - 1 - index_y + 0.5) * SquarePixelHeight;
+    A = y2 - y;
+    B = x - x2;
+    C = x2 * y - x * y2;
+    directional_vector_length = normal_vector_length = Math.sqrt(A * A + B * B);
+    normalized_normal_vector_x = A / normal_vector_length;
+    normalized_normal_vector_y = B / normal_vector_length;
+    directional_normal_vector_x = -B / directional_vector_length;
+    directional_normal_vector_y = A / normal_vector_length;
+    points_x = [];
+    points_y = [];
+    points_x.push(x + normalized_normal_vector_x * arrow_line_half_width);
+    points_y.push(y + normalized_normal_vector_y * arrow_line_half_width);
+    points_x.push(
+      x2 +
+        normalized_normal_vector_x * arrow_line_half_width -
+        directional_normal_vector_x * 6 * arrow_line_half_width,
+    );
+    points_y.push(
+      y2 +
+        normalized_normal_vector_y * arrow_line_half_width -
+        directional_normal_vector_y * 6 * arrow_line_half_width,
+    );
+    points_x.push(
+      x2 +
+        normalized_normal_vector_x * 4 * arrow_line_half_width -
+        directional_normal_vector_x * 6 * arrow_line_half_width,
+    );
+    points_y.push(
+      y2 +
+        normalized_normal_vector_y * 4 * arrow_line_half_width -
+        directional_normal_vector_y * 6 * arrow_line_half_width,
+    );
+    points_x.push(x2);
+    points_y.push(y2);
+    points_x.push(
+      x2 -
+        normalized_normal_vector_x * 4 * arrow_line_half_width -
+        directional_normal_vector_x * 6 * arrow_line_half_width,
+    );
+    points_y.push(
+      y2 -
+        normalized_normal_vector_y * 4 * arrow_line_half_width -
+        directional_normal_vector_y * 6 * arrow_line_half_width,
+    );
+    points_x.push(
+      x2 -
+        normalized_normal_vector_x * arrow_line_half_width -
+        directional_normal_vector_x * 6 * arrow_line_half_width,
+    );
+    points_y.push(
+      y2 -
+        normalized_normal_vector_y * arrow_line_half_width -
+        directional_normal_vector_y * 6 * arrow_line_half_width,
+    );
+    points_x.push(x - normalized_normal_vector_x * arrow_line_half_width);
+    points_y.push(y - normalized_normal_vector_y * arrow_line_half_width);
+    CanvasContext2D.fillStyle = markers.arrows[i].color;
+    CanvasContext2D.beginPath();
+    CanvasContext2D.moveTo(points_x[0], points_y[0]);
+    for (j = 1; j < 7; j++) {
+      CanvasContext2D.lineTo(points_x[j], points_y[j]);
+    }
+    CanvasContext2D.closePath();
+    CanvasContext2D.fill();
+    CanvasContext2D.fillStyle = "";
+  }
+  CanvasContext2D.globalAlpha = 1;
 }
 
 function DrawCoordinatesOnBoard(
@@ -700,6 +611,8 @@ export function GenerateBoardImage(
   CoordinateNotation,
   LightSquareCoordinateColor,
   DarkSquareCoordinateColor,
+  BoardMarkerStrokes,
+  BoardMarkerArrows,
   ShowPlayerInformation,
   FirstPlayerName,
   SecondPlayerName,
@@ -723,6 +636,8 @@ export function GenerateBoardImage(
     typeof CoordinateNotation != "number" ||
     typeof LightSquareCoordinateColor != "string" ||
     typeof DarkSquareCoordinateColor != "string" ||
+    typeof BoardMarkerStrokes != "string" ||
+    typeof BoardMarkerArrows != "string" ||
     typeof ShowPlayerInformation != "boolean" ||
     typeof FirstPlayerName != "string" ||
     typeof SecondPlayerName != "string" ||
@@ -757,10 +672,10 @@ export function GenerateBoardImage(
   }
   let i = 0;
   let drawnelementcount = 0;
-  let fenparts = GetBoardAndPocket(StatelessFEN);
-  let pieces = ParseFEN(fenparts.board);
+  let fenparts = boardutil.GetBoardAndPocket(StatelessFEN);
+  let pieces = boardutil.ParseFEN(fenparts.board);
   let pocket = CountCharacters(fenparts.pocket);
-  let lastmove = ConvertMoveToCoordinate(LastMove, BoardHeight);
+  let lastmove = boardutil.ConvertMoveToCoordinate(LastMove, BoardHeight);
   let whitepocket = [...pocket.white.keys()];
   let blackpocket = [...pocket.black.keys()];
   let pocketsize = Math.max(whitepocket.length, blackpocket.length);
@@ -774,6 +689,8 @@ export function GenerateBoardImage(
     BoardHeight + (HasPocket ? 2 : 0) + (ShowPlayerInformation ? 2 : 0);
   let squarepixelwidth = ImageWidth / displaywidth;
   let squarepixelheight = ImageHeight / displayheight;
+  let boardpixelwidth = squarepixelwidth * BoardWidth;
+  let boardpixelheight = squarepixelheight * BoardHeight;
   let noflipboard = Orientation == "white";
   let checkedsquarescoordinate = [];
   let boardYoffset =
@@ -786,7 +703,7 @@ export function GenerateBoardImage(
   }
   for (i = 0; i < CheckedSquares.length; i++) {
     checkedsquarescoordinate.push(
-      ConvertSquareToCoordinate(CheckedSquares[i], BoardHeight),
+      boardutil.ConvertSquareToCoordinate(CheckedSquares[i], BoardHeight),
     );
   }
   const canvas = document.createElement("canvas");
@@ -797,25 +714,48 @@ export function GenerateBoardImage(
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
 
-  //Board
+  // Markers on board, draw after everything else completes
+  const draw_markers = (canvas) => {
+    DrawMarkersOnBoard(
+      ctx,
+      !noflipboard,
+      BoardWidth,
+      BoardHeight,
+      squarepixelwidth,
+      squarepixelheight,
+      0,
+      boardYoffset,
+      BoardMarkerStrokes,
+      BoardMarkerArrows,
+    );
+    OnFinishedCallback(canvas);
+  };
+
+  // Board
   const boardimg = new Image();
   boardimg.onload = () => {
     let i = 0,
       j = 0;
     let pieceitem;
     let piecechar;
-    let boardpixelwidth = squarepixelwidth * BoardWidth;
-    let boardpixelheight = squarepixelheight * BoardHeight;
     if (!noflipboard) {
       ctx.translate(boardpixelwidth / 2, boardYoffset + boardpixelheight / 2);
       ctx.rotate(Math.PI);
       ctx.translate(-boardpixelwidth / 2, -boardYoffset - boardpixelheight / 2);
     }
-    ctx.drawImage(boardimg, 0, boardYoffset, boardpixelwidth, boardpixelheight);
+    if (IsImageURLValid(BoardImageURL)) {
+      ctx.drawImage(
+        boardimg,
+        0,
+        boardYoffset,
+        boardpixelwidth,
+        boardpixelheight,
+      );
+    }
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
 
-    //Board Coordinates
+    // Board Coordinates
     DrawCoordinatesOnBoard(
       ctx,
       !noflipboard,
@@ -830,7 +770,7 @@ export function GenerateBoardImage(
       CoordinateNotation,
     );
 
-    //Pieces On Board
+    // Pieces On Board
     for (i = 0; i < BoardWidth; i++) {
       for (j = 0; j < BoardHeight; j++) {
         pieceitem = pieces[j * BoardWidth + i];
@@ -853,7 +793,11 @@ export function GenerateBoardImage(
               ctx.fillRect(x, y, squarepixelwidth, squarepixelheight);
               ctx.fillStyle = "";
             } else if (
-              CoordinateListIncludes(checkedsquarescoordinate, index_x, index_y)
+              boardutil.CoordinateListIncludes(
+                checkedsquarescoordinate,
+                index_x,
+                index_y,
+              )
             ) {
               // let halflinewidth=Math.min(squarepixelwidth, squarepixelheight)/32;
               // ctx.lineWidth=halflinewidth*2;
@@ -876,14 +820,14 @@ export function GenerateBoardImage(
                 );
                 drawnelementcount++;
                 if (drawnelementcount >= totalcount) {
-                  OnFinishedCallback(canvas);
+                  draw_markers(canvas);
                 }
               };
               pieceimg.src = imgurl;
             } else {
               drawnelementcount++;
               if (drawnelementcount >= totalcount) {
-                OnFinishedCallback(canvas);
+                draw_markers(canvas);
               }
             }
           })(
@@ -903,7 +847,11 @@ export function GenerateBoardImage(
               ctx.fillRect(x, y, squarepixelwidth, squarepixelheight);
               ctx.fillStyle = "";
             } else if (
-              CoordinateListIncludes(checkedsquarescoordinate, index_x, index_y)
+              boardutil.CoordinateListIncludes(
+                checkedsquarescoordinate,
+                index_x,
+                index_y,
+              )
             ) {
               // let halflinewidth=Math.min(squarepixelwidth, squarepixelheight)/32;
               // ctx.lineWidth=halflinewidth*2;
@@ -926,14 +874,14 @@ export function GenerateBoardImage(
                 );
                 drawnelementcount++;
                 if (drawnelementcount >= totalcount) {
-                  OnFinishedCallback(canvas);
+                  draw_markers(canvas);
                 }
               };
               pieceimg.src = imgurl;
             } else {
               drawnelementcount++;
               if (drawnelementcount >= totalcount) {
-                OnFinishedCallback(canvas);
+                draw_markers(canvas);
               }
             }
           })(
@@ -947,9 +895,13 @@ export function GenerateBoardImage(
       }
     }
   };
-  boardimg.src = BoardImageURL;
+  if (IsImageURLValid(BoardImageURL)) {
+    boardimg.src = BoardImageURL;
+  } else {
+    boardimg.onload();
+  }
 
-  //Pocket
+  // Pocket
   if (HasPocket) {
     let piecechar;
     if (noflipboard) {
@@ -993,14 +945,14 @@ export function GenerateBoardImage(
               ctx.font = "";
               drawnelementcount++;
               if (drawnelementcount >= totalcount) {
-                OnFinishedCallback(canvas);
+                draw_markers(canvas);
               }
             };
             pieceimg.src = imgurl;
           } else {
             drawnelementcount++;
             if (drawnelementcount >= totalcount) {
-              OnFinishedCallback(canvas);
+              draw_markers(canvas);
             }
           }
         })(
@@ -1049,14 +1001,14 @@ export function GenerateBoardImage(
               ctx.font = "";
               drawnelementcount++;
               if (drawnelementcount >= totalcount) {
-                OnFinishedCallback(canvas);
+                draw_markers(canvas);
               }
             };
             pieceimg.src = imgurl;
           } else {
             drawnelementcount++;
             if (drawnelementcount >= totalcount) {
-              OnFinishedCallback(canvas);
+              draw_markers(canvas);
             }
           }
         })(
@@ -1106,14 +1058,14 @@ export function GenerateBoardImage(
               ctx.font = "";
               drawnelementcount++;
               if (drawnelementcount >= totalcount) {
-                OnFinishedCallback(canvas);
+                draw_markers(canvas);
               }
             };
             pieceimg.src = imgurl;
           } else {
             drawnelementcount++;
             if (drawnelementcount >= totalcount) {
-              OnFinishedCallback(canvas);
+              draw_markers(canvas);
             }
           }
         })(
@@ -1162,14 +1114,14 @@ export function GenerateBoardImage(
               ctx.font = "";
               drawnelementcount++;
               if (drawnelementcount >= totalcount) {
-                OnFinishedCallback(canvas);
+                draw_markers(canvas);
               }
             };
             pieceimg.src = imgurl;
           } else {
             drawnelementcount++;
             if (drawnelementcount >= totalcount) {
-              OnFinishedCallback(canvas);
+              draw_markers(canvas);
             }
           }
         })(
@@ -1181,7 +1133,7 @@ export function GenerateBoardImage(
     }
   }
 
-  //Player information
+  // Player information
   if (ShowPlayerInformation) {
     let namefontsize = 0.3 * squarepixelheight;
     ctx.fillStyle = "#f0f8ff";
@@ -1262,14 +1214,14 @@ export function GenerateBoardImage(
         }
         drawnelementcount++;
         if (drawnelementcount >= totalcount) {
-          OnFinishedCallback(canvas);
+          draw_markers(canvas);
         }
       };
       pieceimg.src = imgurl;
     } else {
       drawnelementcount++;
       if (drawnelementcount >= totalcount) {
-        OnFinishedCallback(canvas);
+        draw_markers(canvas);
       }
     }
     imgurl = PieceImageURLMap.get(SecondPlayerRepresentativePiece);
@@ -1289,14 +1241,14 @@ export function GenerateBoardImage(
         }
         drawnelementcount++;
         if (drawnelementcount >= totalcount) {
-          OnFinishedCallback(canvas);
+          draw_markers(canvas);
         }
       };
       pieceimg.src = imgurl;
     } else {
       drawnelementcount++;
       if (drawnelementcount >= totalcount) {
-        OnFinishedCallback(canvas);
+        draw_markers(canvas);
       }
     }
   }
