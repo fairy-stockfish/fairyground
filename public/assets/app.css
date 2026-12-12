@@ -1659,6 +1659,10 @@ button.inioption {
   min-height: 360px;
 }
 
+#label-pgn div.pgn-text {
+  white-space: pre-wrap;
+}
+
 #pgndiv {
   display: flex;
   flex-direction: row;

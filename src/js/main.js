@@ -1633,11 +1633,23 @@ class GameTree {
       ]);
     }
 
+    function generate_pgn_div(children) {
+      return m(
+        "div#pgndiv.board-display-san",
+        {
+          oncontextmenu: (e) => {
+            e.preventDefault();
+          },
+        },
+        children,
+      );
+    }
+
     if (Mode == "flat") {
       if (display_variation_selector_panel) {
         pgn_container_vnodes.push(variation_selector_panel);
       }
-      return m("div#pgndiv.board-display-san", pgn_container_vnodes);
+      return generate_pgn_div(pgn_container_vnodes);
     } else if (Mode == "tree-flat") {
       let stack = [];
       let level = 0;
@@ -1660,7 +1672,7 @@ class GameTree {
       if (display_variation_selector_panel) {
         current_list.push(variation_selector_panel);
       }
-      return m("div#pgndiv.board-display-san", current_list);
+      return generate_pgn_div(current_list);
     } else if (Mode == "tree-grid" || Mode == "grid") {
       const RECURSE = Mode == "tree-grid";
       function generate_move_element(move_element, is_final_move = false) {
@@ -1751,7 +1763,7 @@ class GameTree {
       if (display_variation_selector_panel) {
         current_list.push(variation_selector_panel);
       }
-      return m("div#pgndiv.board-display-san", current_list);
+      return generate_pgn_div(current_list);
     } else if (Mode == "tree-grid-half" || Mode == "grid-half") {
       const RECURSE = Mode == "tree-grid-half";
       function generate_move_element(move_element) {
@@ -1858,12 +1870,12 @@ class GameTree {
       if (display_variation_selector_panel) {
         current_list.push(variation_selector_panel);
       }
-      return m("div#pgndiv.board-display-san", current_list);
+      return generate_pgn_div(current_list);
     } else {
       if (display_variation_selector_panel) {
         pgn_container_vnodes.push(variation_selector_panel);
       }
-      return m("div#pgndiv.board-display-san", pgn_container_vnodes);
+      return generate_pgn_div(pgn_container_vnodes);
     }
   }
 }
@@ -9187,13 +9199,7 @@ const App = () => {
         ]),
         m("p#positioninfo", ""),
         m("p#checkcounts"),
-        m("div#pgn-container", [
-          m("p#label-pgn", {
-            oncontextmenu: (e) => {
-              e.preventDefault();
-            },
-          }),
-        ]),
+        m("div#pgn-container", [m("p#label-pgn")]),
         m("div#evalhistory", { hidden: !show_evaluation_history_graph }, [
           m("span.label", [
             "Evaluation History ",
@@ -16615,30 +16621,11 @@ function getNotation(
           //const hours = today.getHours();
           //const minutes = today.getMinutes();
           //const seconds = today.getSeconds();
-          let whitename = "";
-          let blackname = "";
-          if (playWhite.checked) {
-            if (fge.state.first_engine instanceof fge.Engine) {
-              whitename = fge.state.first_engine.Name;
-            } else {
-              whitename = "In browser Fairy-Stockfish";
-            }
-          } else {
-            whitename = "Human Player";
-          }
-          if (playBlack.checked) {
-            if (fge.state.second_engine instanceof fge.Engine) {
-              blackname = fge.state.second_engine.Name;
-            } else {
-              blackname = "In browser Fairy-Stockfish";
-            }
-          } else {
-            blackname = "Human Player";
-          }
           result = `[Event "Fairy-Stockfish Playground Game"]\n[Site "${window.location.host}"]\n[Date "${year.toString() + "." + month.toString() + "." + day.toString()}"]\n`;
-          result += `[Round "1"]\n[White "${whitename}"]\n[Black "${blackname}"]\n`;
-          result += `[FEN "${startfen}"]\n[Result "${gameresult}"]\n[Variant "${tmpboard.variant()}"]\n\n`;
+          result += `[Round "1"]\n[White "First Player"]\n[Black "Second Player"]\n`;
+          result += `[FEN "${startfen}"]\n[SetUp "1"]\n[Result "${gameresult}"]\n[Variant "${tmpboard.variant()}"]\n\n`;
           result += tmpboard.variationSan(ucimoves, ffish.Notation.SAN);
+          result += `${result.endsWith("\n") ? "" : " "}${gameresult}`;
         } else if (notation == "EPD") {
           const today = new Date();
           const year = today.getFullYear();
@@ -16700,7 +16687,7 @@ function getNotation(
           result += ` second_player "${blackname}";`;
         } else if (notation == "FEN+UCIMOVE") {
           tmpboard.setFen(startfen);
-          result = tmpboard.fen() + "|" + ucimoves;
+          result = `Position: ${tmpboard.fen()}\nMoves: ${ucimoves}`;
         } else if (notation == "FEN+USIMOVE") {
           tmpboard.setFen(startfen);
           let dimensions = getDimensions(board);
@@ -16710,11 +16697,9 @@ function getNotation(
             dimensions.height,
           );
           if (convertedmoves != null) {
-            result = tmpboard.fen() + "|" + convertedmoves;
+            result = `Position: ${tmpboard.fen()}\nMoves: ${convertedmoves}`;
           } else {
-            result =
-              tmpboard.fen() +
-              "|(There are moves that cannot be displayed in USI moves, such as pawn promotion or seirawan gating)";
+            result = `Position: ${tmpboard.fen()}\nMoves: (There are moves that cannot be displayed in USI moves, such as pawn promotion or seirawan gating)`;
           }
         } else if (notation == "FEN+UCCIMOVE") {
           tmpboard.setFen(startfen);
@@ -16725,11 +16710,9 @@ function getNotation(
             dimensions.height,
           );
           if (convertedmoves != null) {
-            result = tmpboard.fen() + "|" + convertedmoves;
+            result = `Position: ${tmpboard.fen()}\nMoves: ${convertedmoves}`;
           } else {
-            result =
-              tmpboard.fen() +
-              "|(There are moves that cannot be displayed in UCCI moves, such as pawn promotion or seirawan gating)";
+            result = `Position: ${tmpboard.fen()}\nMoves: (There are moves that cannot be displayed in UCCI/UCI-Cyclone moves, such as pawn promotion or seirawan gating)`;
           }
         } else if (notation == "SFEN+USIMOVE") {
           tmpboard.setFen(startfen);
@@ -16740,18 +16723,9 @@ function getNotation(
             dimensions.height,
           );
           if (convertedmoves != null) {
-            result =
-              fge.ConvertFENtoSFEN(tmpboard.fen()) +
-              "|" +
-              fge.convertUCImovestoUSImoves(
-                ucimoves,
-                dimensions.width,
-                dimensions.height,
-              );
+            result = `Position: ${fge.ConvertFENtoSFEN(tmpboard.fen())}\nMoves: ${convertedmoves}`;
           } else {
-            result =
-              fge.ConvertFENtoSFEN(tmpboard.fen()) +
-              "|(There are moves that cannot be displayed in USI moves, such as pawn promotion or seirawan gating)";
+            result = `Position: ${fge.ConvertFENtoSFEN(tmpboard.fen())}\nMoves: (There are moves that cannot be displayed in USI moves, such as pawn promotion or seirawan gating)`;
           }
         }
         tmpboard.delete();
@@ -19610,16 +19584,8 @@ function getPgnDiv(board) {
       buttonMoveTreeTermination.disabled =
       buttonMoveTreeBoardPreview.disabled =
         true;
-    return m("div", getPgn(board) ?? "");
+    return m("div.pgn-text", getPgn(board) ?? "");
   } else {
-    // let result = parseUCIMovesToPreviewElements(
-    //   board.variant(),
-    //   textFen.value == "" ? ffish.startingFen(board.variant()) : textFen.value,
-    //   board.is960(),
-    //   textMoves.value,
-    //   "pgndiv",
-    //   ffishnotationobjects[notationindex],
-    // );
     buttonMoveTreeUndo.disabled = gametree.CurrentHistory <= 0;
     buttonMoveTreeRedo.disabled =
       gametree.CurrentHistory >= gametree.HistoryStack.length - 1;
@@ -20242,7 +20208,7 @@ function updatePGNDivision(force_update = false, auto_scroll = true) {
     if (isAdvPGNMode.checked) {
       m.render(labelPgn, getPgnDiv(board));
     } else {
-      m.render(labelPgn, getPgn(board) ?? "");
+      m.render(labelPgn, m("div.pgn-text", [getPgn(board) ?? ""]));
     }
     if (checkboxShowEvalHistoryGraph.checked) {
       DrawEvaluationHistoryGraph();
