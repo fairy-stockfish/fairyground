@@ -622,6 +622,11 @@ input[type="range"]::-moz-range-thumb {
 }
 
 .hint.warn {
+  color: var(--warn);
+  font-weight: 700;
+}
+
+.hint.error {
   color: var(--bad);
   font-weight: 700;
 }

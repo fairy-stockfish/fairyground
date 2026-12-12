@@ -10707,8 +10707,8 @@ const App = () => {
               "Pick a piece, then click a square to place it. Drag pieces to move them, drop them off the board to remove them.",
             ),
             m(
-              "p.hint",
-              'Changes made here will not be effective until you click "Apply" button.',
+              "p.hint.warn",
+              'Warning: Changes made here will not be effective until you click "Apply" button.',
             ),
             m(
               "select#dropdown-setpiece",
@@ -11057,7 +11057,7 @@ const App = () => {
       if (preview === null) {
         return m(
           "div.betzapreview",
-          m("p.hint.warn", "This Betza notation cannot be previewed."),
+          m("p.hint.error", "This Betza notation cannot be previewed."),
         );
       }
       const rows = [];
@@ -11153,7 +11153,7 @@ const App = () => {
           onupdate: (vnode) => mountVariantEditor(vnode.dom),
         }),
         ini_editor_state == "failed"
-          ? m("p.hint.warn", "The variant editor could not be loaded.")
+          ? m("p.hint.error", "The variant editor could not be loaded.")
           : ini_editor_state != "ready"
             ? m("p.hint", "Loading the variant editor…")
             : m(
@@ -17582,6 +17582,12 @@ new Module().then((loadedModule) => {
         },
       });
     } else {
+      chessground.set({
+        draggable: {
+          enabled: dragMove.checked,
+          deleteOnDropOff: false,
+        },
+      });
       buttonSetFen.click();
     }
   };
