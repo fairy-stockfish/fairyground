@@ -62,6 +62,16 @@
         left: 50%;
         transform: translateX(-50%);
       }
+
+      .share .warning {
+        color: var(--warn);
+        font-weight: 800;
+      }
+
+      .share .error {
+        color: var(--bad);
+        font-weight: 800;
+      }
     </style>
     <base target="_blank" />
   </head>
@@ -89,6 +99,19 @@
       </header>
       <section class="share">
         <h1 class="bg-highlight">Share Game</h1>
+        <p id="link-length-500k" class="error bg-highlight" hidden>
+          Error: The link length has exceeded 500KB. Playable board will be
+          unable to share as the link will be truncated in the web address input
+          box.
+        </p>
+        <p id="link-length-80k" class="warning bg-highlight" hidden>
+          Warning: The link length has exceeded 80KB. Apple Safari will be
+          unable to open this link.
+        </p>
+        <p id="link-length-note" class="bg-highlight" hidden>
+          Note: To reduce link length, use custom images with smaller size and
+          avoid adding very long text to the PGN.
+        </p>
         <h2 class="bg-highlight">Share Playable Board</h2>
         <pre class="bg-highlight">
 Copy the following link to share the playable board to others:</pre>

@@ -1,4 +1,8 @@
-import * as lzmalib from "./lzma.js";
+import * as lzmalib from "./lzma_c.js";
+
+const MAX_URL_LENGTH = 2097152;
+const MAX_URL_LENGTH_INPUT = 512000;
+const MAX_URL_LENGTH_SAFARI = 81920;
 
 function GoToErrorPage(Title, Description) {
   let query = new URLSearchParams();
@@ -8,7 +12,7 @@ function GoToErrorPage(Title, Description) {
   if (error_page_path.endsWith("/")) {
     error_page_path += "error.html";
   } else {
-    error_page_path = error_page_path.replace("share.html", "");
+    error_page_path = error_page_path.replace(/share(.html)?/, "");
     if (error_page_path.endsWith("/")) {
       error_page_path += "error.html";
     } else {
@@ -69,18 +73,22 @@ if (window.location.hash == "") {
       console.log(pgn);
       console.log(ini);
 
+      const encoded_css = lzmalib.EncodeQuery(css);
+      const encoded_pgn = lzmalib.EncodeQuery(pgn);
+      const encoded_ini = ini ? lzmalib.EncodeQuery(ini) : null;
+
       const url = new URL(window.location.href);
       const search = new URLSearchParams();
-      search.append("css", lzmalib.EncodeQuery(css));
-      search.append("pgn", lzmalib.EncodeQuery(pgn));
-      if (ini) {
-        search.append("ini", lzmalib.EncodeQuery(ini));
+      search.append("css", encoded_css);
+      search.append("pgn", encoded_pgn);
+      if (encoded_ini) {
+        search.append("ini", encoded_ini);
       }
       url.search = search.toString();
       if (url.hostname == "localhost" || url.hostname == "127.0.0.1") {
         if (
           window.confirm(
-            "Warning: You are using fairyground on your local computer which cannot be accessed directly by others. Do you want to change the host of the link to official public address of fairyground? (play.fairy-stockfish.org)",
+            "You are using fairyground on your local computer which cannot be accessed directly by others. Do you want to change the host of the link to official public address of fairyground? (play.fairy-stockfish.org)",
           )
         ) {
           url.hostname = "play.fairy-stockfish.org";
@@ -88,12 +96,28 @@ if (window.location.hash == "") {
           url.protocol = "https:";
         }
       }
-      console.log(url.toString().replace("?", "#"));
-      document.getElementById("playable-link").textContent = url
-        .toString()
-        .replace("?", "#");
+
+      const playable_link = url.toString().replace("?", "#");
+      if (playable_link.length > MAX_URL_LENGTH) {
+        GoToErrorPage(
+          "Share Link Too Long",
+          "The length of generated share link has exceeded 2MB which is too long and will be rejected by browsers.\n\nRecommendations:\n1. Reduce your custom images' sizes. Board image should be less than 100KB (JPEG format is recommended), and piece images should be less than 10KB per each (SVG format is recommended). Clear images of unused pieces.\n2. Avoid adding very long text to the PGN.\n3. If custom board and piece graphics CSS file size cannot be reduced any more, consider sharing it seperately to the users.",
+        );
+      }
+      if (playable_link.length > MAX_URL_LENGTH_INPUT) {
+        document.getElementById("link-length-500k").hidden = false;
+      }
+      if (playable_link.length > MAX_URL_LENGTH_SAFARI) {
+        document.getElementById("link-length-80k").hidden = false;
+        document.getElementById("link-length-note").hidden = false;
+      }
+      console.log(playable_link);
+      document.getElementById("playable-link").textContent =
+        playable_link.length > 32768
+          ? "(Link too long, click copy link to copy it)"
+          : playable_link;
       document.getElementById("copy-link").onclick = (e) => {
-        copyText(document.getElementById("playable-link").textContent);
+        copyText(playable_link);
         e.target.textContent = "Link copied";
         setTimeout(() => {
           e.target.textContent = "Copy link";
@@ -126,10 +150,13 @@ if (window.location.hash == "") {
       function on_css_url_ready() {
         fairyview_url.search = fairyview_search.toString();
         const iframe_url = fairyview_url.toString().replace("?", "#");
+        const iframe_code = `<iframe src="${iframe_url}" width="1000" height="600"></iframe>`;
         document.getElementById("embedded-code").textContent =
-          `<iframe src="${iframe_url}" width="1000" height="600"></iframe>`;
+          iframe_code.length > 32768
+            ? "(Link too long, click copy code to copy it)"
+            : iframe_code;
         document.getElementById("copy-embedded-code").onclick = (e) => {
-          copyText(document.getElementById("embedded-code").textContent);
+          copyText(iframe_code);
           e.target.textContent = "Code copied";
           setTimeout(() => {
             e.target.textContent = "Copy code";
@@ -142,9 +169,9 @@ if (window.location.hash == "") {
         document.getElementById("iframe-container").appendChild(iframe_element);
       }
 
-      fairyview_search.append("pgn", lzmalib.EncodeQuery(pgn));
-      if (ini) {
-        fairyview_search.append("ini", lzmalib.EncodeQuery(ini));
+      fairyview_search.append("pgn", encoded_pgn);
+      if (encoded_ini) {
+        fairyview_search.append("ini", encoded_ini);
       }
       fairyview_search.append("ort", `${orientation == "white" ? 0 : 1}`);
       fairyview_search.append("ply", `${current_move_index}`);
@@ -161,7 +188,7 @@ if (window.location.hash == "") {
       fetch(`assets/theme-ui-${theme}.css`)
         .then((response) => {
           if (!response.ok) {
-            fairyview_search.append("css", lzmalib.EncodeQuery(css));
+            fairyview_search.append("css", encoded_css);
             on_css_url_ready();
           }
           return response.text();
@@ -169,43 +196,21 @@ if (window.location.hash == "") {
         .then((content) => {
           fairyview_search.append(
             "css",
-            lzmalib.EncodeQuery(css + "\n" + content),
+            lzmalib.EncodeQuery(`${css}\n${content}`),
           );
           on_css_url_ready();
         })
         .catch((error) => {
           console.error("There has been a problem when fetching CSS:", error);
-          fairyview_search.append("css", lzmalib.EncodeQuery(css));
+          fairyview_search.append("css", encoded_css);
           on_css_url_ready();
         });
     }
   };
   bc.postMessage({ type: "GET_SHARE_INFO" });
 } else {
-  const url = new URL(window.location.href.replace("#", "?"));
-  const search = new URLSearchParams(url.search);
-  const css = search.get("css");
-  const pgn = search.get("pgn");
-  const ini = search.get("ini");
-  try {
-    if (css) {
-      const css_text = lzmalib.DecodeQuery(css);
-      sessionStorage.setItem("CSS", css_text);
-    }
-    if (pgn) {
-      const pgn_text = lzmalib.DecodeQuery(pgn);
-      sessionStorage.setItem("PGN", pgn_text);
-    }
-    if (ini) {
-      const ini_text = lzmalib.DecodeQuery(ini);
-      sessionStorage.setItem("INI", ini_text);
-    }
-    sessionStorage.setItem("IsFromSharedGame", "1");
-    window.location.replace("./index.html");
-  } catch {
-    GoToErrorPage(
-      "Error: Failed to open shared game",
-      "There are syntax errors in the parameters of the URL.",
-    );
-  }
+  const url = new URL(window.location.href);
+  url.pathname = url.pathname.replace(/\/share(.html)?/, "/index.html");
+  sessionStorage.setItem("IsFromSharedGame", "1");
+  window.location.replace(url.toString());
 }

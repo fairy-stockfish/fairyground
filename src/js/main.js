@@ -17,6 +17,7 @@ import * as autoanalysis from "./automaticAnalysis.js";
 import * as customtheme from "./customTheme.js";
 import * as soundthemes from "./soundThemes.js";
 import * as variantinihandler from "./variantIniHandler.js";
+import * as lzmalib from "./lzma_d.js";
 import * as fge from "./binaryEngine.js";
 import * as fgs from "./savedGames.js";
 
@@ -34,7 +35,7 @@ function GoToErrorPage(Title, Description) {
   if (error_page_path.endsWith("/")) {
     error_page_path += "error.html";
   } else {
-    error_page_path = error_page_path.replace("index.html", "");
+    error_page_path = error_page_path.replace(/index(.html)?/, "");
     if (error_page_path.endsWith("/")) {
       error_page_path += "error.html";
     } else {
@@ -6944,6 +6945,39 @@ const App = () => {
     window.open("./share.html", "_blank");
   };
 
+  const loadSharedGameURL = () => {
+    const url = new URL(window.location.href.replace("#", "?"));
+    const search = new URLSearchParams(url.search);
+    const css = search.get("css");
+    const pgn = search.get("pgn");
+    const ini = search.get("ini");
+    let css_text, pgn_text, ini_text;
+    try {
+      if (css) {
+        css_text = lzmalib.DecodeQuery(css);
+      }
+      if (pgn) {
+        pgn_text = lzmalib.DecodeQuery(pgn);
+      }
+      if (ini) {
+        ini_text = lzmalib.DecodeQuery(ini);
+      }
+      loadGame(
+        {
+          css: css_text,
+          ini: ini_text,
+          pgn: pgn_text,
+        },
+        0,
+      );
+    } catch {
+      GoToErrorPage(
+        "Error: Failed to open shared game",
+        "There are syntax errors in the parameters of the URL.",
+      );
+    }
+  };
+
   const loadGame = (game_info, state, retry_count = 0) => {
     const MAX_RETRIES = 20;
     if (state == 0) {
@@ -10035,14 +10069,7 @@ const App = () => {
                   updateVariantTypeDropdown();
                   if (stockfish_state == "READY" && allvariants.length > 0) {
                     if (sessionStorage.getItem("IsFromSharedGame") == "1") {
-                      loadGame(
-                        {
-                          css: sessionStorage.getItem("CSS"),
-                          ini: sessionStorage.getItem("INI"),
-                          pgn: sessionStorage.getItem("PGN"),
-                        },
-                        0,
-                      );
+                      loadSharedGameURL();
                     } else {
                       applyUrlState();
                     }
