@@ -23,7 +23,9 @@ import * as fgs from "./savedGames.js";
 
 // Since fairyground does not have a backend, we use hash instead of query to store data in URL to bypass 2KB URL length limitation of web servers and CDNs
 function ParseFakeQuery() {
-  const url = new URL(window.location.href.replace("#", "?"));
+  // Compatibility with previous version, queries will be kept
+  const href = window.location.href;
+  const url = new URL(href.includes("?") ? href : href.replace("#", "?"));
   return new URLSearchParams(url.search);
 }
 
