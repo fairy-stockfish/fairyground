@@ -102,7 +102,7 @@ if (window.location.hash == "") {
           url.hostname = "play.fairy-stockfish.org";
           url.port = "";
           url.protocol = "https:";
-          url.pathname = "/";
+          url.pathname = "/share";
           use_official = true;
         }
       }
