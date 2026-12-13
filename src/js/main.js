@@ -5936,31 +5936,41 @@ const App = () => {
           elem.remove();
           elem = document.getElementById("customtheme-style");
         }
+        custom_themes.CustomThemeHandler.ResetAll();
         const style = document.createElement("style");
-        style.textContent = css;
+        style.textContent = `${custom_themes.GenerateCSS()}\n${css}`;
         style.id = "customtheme-style";
         document.head.appendChild(style);
         changePieceSet("userdefined");
-        custom_themes.OnUserLoadedStyles();
+        custom_themes.LoadCurrentStyle();
       }
 
       // See what files are being loaded.
       for (let i = 0; i < files_count; i++) {
-        const selected = e.currentTarget.files[i];
-        var filename = e.currentTarget.files[i].name.toLowerCase();
-
-        files[files.length] = e.currentTarget.files[i];
+        files.push(e.currentTarget.files[i]);
       }
 
       console.log("File count: " + files.length);
       total_count = files.length;
 
+      const extension_name_matcher = new RegExp("\\.(.*)$", "");
+
       for (let i = 0; i < files.length; i++) {
         console.log(loaded_count);
         const selected = files[i];
-        var filename = files[i].name.split(".")[0].toLowerCase();
+        var filename = files[i].name
+          .replace(extension_name_matcher, "")
+          .toLowerCase();
         var piececolor = filename.substr(0, 1);
         var pieceletter = filename.substr(1, 2).replace("+", "p");
+        var orientation = "both";
+        if (filename.endsWith("_w")) {
+          orientation = "white";
+          filename = filename.slice(0, -2);
+        } else if (filename.endsWith("_b")) {
+          orientation = "black";
+          filename = filename.slice(0, -2);
+        }
         // Skip the file if it does not match the naming convention.
         if (piececolor == "b") {
           piececolor = "black";
@@ -6010,12 +6020,19 @@ const App = () => {
           const reader = new FileReader();
           const letter = pieceletter;
           const color = piececolor;
+          const orientation_info = orientation;
           reader.onload = (e) => {
             const result = e.target.result;
             if (typeof result == "string") {
-              text.push(
-                `.userdefined .cg-wrap piece.${letter}-piece.${color}{background-image:url("${result}") !important}`,
-              );
+              if (orientation_info == "both") {
+                text.push(
+                  `.userdefined .cg-wrap piece.${letter}-piece.${color}{background-image:url("${result}") !important}`,
+                );
+              } else {
+                text.push(
+                  `.userdefined .cg-wrap.orientation-${orientation_info} piece.${letter}-piece.${color},.userdefined .cg-wrap.pocket-${orientation_info == color ? "bottom" : "top"} piece.${letter}.${color}{background-image:url("${result}") !important}`,
+                );
+              }
               loaded_count++;
               console.log(`${loaded_count} / ${total_count}`, result, text);
               if (loaded_count >= total_count) {
@@ -6931,6 +6948,7 @@ const App = () => {
       if (type == "GET_SHARE_INFO") {
         current_theme.ResetAll();
         const css = current_theme.GenerateCSS();
+        const style = current_theme.ToStyleFile();
         const pgn = `${gametree.GetHeaderString("?", "?")}\n${gametree.ToString(ffish.Notation.SAN, true)}`;
         const ini = variants_ini_handler.Get(gametree.Variant) || null;
         const orientation = board_orientation;
@@ -6942,6 +6960,7 @@ const App = () => {
           type: "SHARE",
           data: {
             css: css,
+            style: style,
             pgn: pgn,
             ini: ini,
             orientation: orientation,
@@ -7049,8 +7068,8 @@ const App = () => {
             new CustomEvent("setpos", { detail: set_pgn_string }),
           );
           if (css) {
-            loadCustomCSS(css);
-            custom_themes.OnUserLoadedStyles();
+            loadCustomStyleFile(css);
+            custom_themes.LoadCurrentStyle();
           }
         }, 200);
       }
@@ -7899,12 +7918,15 @@ const App = () => {
     m.redraw();
   };
 
-  const loadCustomCSS = (css) => {
+  const loadCustomStyleFile = (file_text, is_css = false) => {
     let elem = document.getElementById("customtheme-style");
     while (elem) {
       elem.remove();
       elem = document.getElementById("customtheme-style");
     }
+    let css = is_css
+      ? file_text
+      : custom_themes.LoadFromStyleFileAndGetCSS(file_text);
     const stylesheet = document.createElement("style");
     stylesheet.textContent = css;
     stylesheet.id = "customtheme-style";
@@ -13188,7 +13210,7 @@ const App = () => {
             m("span.filename", [
               "User piece graphics ",
               helpButton(
-                "You can upload user defined piece graphics. They must be named as follows [piece colour][+][piece letter].svg.",
+                "You can upload user defined piece graphics. They must be named as follows <piece colour>[+]<piece letter>[_w|_b].svg.\nExamples:\nwP.svg: P piece (First mover)\nb+S.svg: Promoted S piece (Second mover)\nwQ_w.svg: Q piece (First mover, Board orientation first mover)\nb+R_b.svg: Promoted R piece (Second mover, Board orientation second mover)",
               ),
             ]),
             m("input#user-graphics", {
@@ -13951,16 +13973,16 @@ const App = () => {
             {
               type: "button",
               title:
-                "Click to save the theme you created above to a CSS file so that you can load them again.",
+                "Click to save the theme you created above to a style file so that you can load them again.",
               onclick: () => {
                 DownloadFile(
-                  custom_themes.GenerateCSS(),
-                  "custom_graphics.css",
+                  custom_themes.ToStyleFile(),
+                  "custom_graphics.txt",
                   "text/plain",
                 );
               },
             },
-            "Save CSS",
+            "Save",
           ),
           m(
             "button.primary",
@@ -13969,7 +13991,7 @@ const App = () => {
               title:
                 "Click to apply the theme you created above to the pieces and the board.",
               onclick: () => {
-                loadCustomCSS(custom_themes.GenerateCSS());
+                loadCustomStyleFile(custom_themes.GenerateCSS(), true);
                 document.getElementById("customtheme").classList.add("hidden");
               },
             },
@@ -13979,26 +14001,26 @@ const App = () => {
             "button.primary",
             {
               type: "button",
-              title: "Click to load a CSS you saved before.",
+              title: "Click to load a style file you saved before.",
               onclick: () => {
-                document.getElementById("customtheme-loadcss").click();
+                document.getElementById("customtheme-loadstylefile").click();
               },
             },
-            "Load CSS...",
+            "Load...",
           ),
         ]),
-        m("input#customtheme-loadcss", {
+        m("input#customtheme-loadstylefile", {
           hidden: true,
           type: "file",
-          accept: ".css",
+          accept: ".txt",
           onchange: (e) => {
             const selected = e.currentTarget.files[0];
             if (selected) {
               let reader = new FileReader();
               reader.readAsText(selected);
               reader.onload = () => {
-                loadCustomCSS(reader.result);
-                custom_themes.OnUserLoadedStyles();
+                loadCustomStyleFile(reader.result);
+                custom_themes.LoadCurrentStyle();
                 document.getElementById("customtheme").classList.add("hidden");
               };
             }

@@ -61,6 +61,7 @@ if (window.location.hash == "") {
     if (type == "SHARE") {
       bc.close();
       const css = data.css;
+      const style = data.style;
       const pgn = data.pgn;
       const ini = data.ini;
       const orientation = data.orientation;
@@ -75,11 +76,12 @@ if (window.location.hash == "") {
 
       const encoded_css = lzmalib.EncodeQuery(css);
       const encoded_pgn = lzmalib.EncodeQuery(pgn);
+      const encoded_style = lzmalib.EncodeQuery(style);
       const encoded_ini = ini ? lzmalib.EncodeQuery(ini) : null;
 
       const url = new URL(window.location.href);
       const search = new URLSearchParams();
-      search.append("css", encoded_css);
+      search.append("css", encoded_style);
       search.append("pgn", encoded_pgn);
       if (encoded_ini) {
         search.append("ini", encoded_ini);

@@ -176,7 +176,7 @@ cg-board square.current-premove {
   z-index: 9;
 }
 .cg-wrap svg {
-  overflow: hidden;
+  overflow: visible;
   position: relative;
   top: 0px;
   left: 0px;

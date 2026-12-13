@@ -57,9 +57,11 @@ export class CustomTheme {
     this.PieceImageURLsBlackOrientation = new Map([["", ""]]);
     this.BoardImageURL = "";
     this.ThemeDetector = ThemeDetector;
-    this.SquareAspectRatio = 1;
+    this.SquareAspectRatio = 0;
     this.LightSquareColor = "";
     this.DarkSquareColor = "";
+    this.PieceImageURLsWhiteOrientation.clear();
+    this.PieceImageURLsBlackOrientation.clear();
   }
 
   ClearAll() {
@@ -75,9 +77,23 @@ export class CustomTheme {
     this.BoardImageURL = "";
     this.PieceImageURLsWhiteOrientation.clear();
     this.PieceImageURLsBlackOrientation.clear();
-    this.ResetSquareAspectRatio();
+    this.SquareAspectRatio = 0;
     this.LightSquareColor = "";
     this.DarkSquareColor = "";
+  }
+
+  IsSquareAspectRatioDefault() {
+    return this.SquareAspectRatio == 0;
+  }
+
+  IsSquareColorDefault(color) {
+    if (color == "light") {
+      return this.LightSquareColor == "";
+    } else if (color == "dark") {
+      return this.DarkSquareColor == "";
+    } else {
+      return false;
+    }
   }
 
   SetBoardImage(FileBlob, OnFinishedCallback) {
@@ -284,12 +300,17 @@ export class CustomTheme {
     } else {
       result.set("dark", colorutil.CSSColorToHex(square_colors.dark));
     }
+    if (this.SquareAspectRatio > 0) {
+      result.set("aspect", `${this.SquareAspectRatio}`);
+    } else {
+      result.set("aspect", `${this.ThemeDetector.GetSquareAspectRatio()}`);
+    }
     return result;
   }
 
   // Set all images whose URL start with "data:" or "http(s):" to "set" so that these images can be kept when user changes theme to others
   // Others URLs are considered as invalid and will change when user changes theme to others
-  LoadFromUploadedStyles() {
+  LoadFromCurrentStyle() {
     const original_orientation = this.ThemeDetector.Orientation;
     this.ThemeDetector.SetOrientation("white");
     const white_orientation_default_piece_theme =
@@ -345,7 +366,7 @@ export class CustomTheme {
   }
 
   ResetSquareAspectRatio() {
-    this.SquareAspectRatio = this.ThemeDetector.GetSquareAspectRatio();
+    this.SquareAspectRatio = 0;
   }
 
   GenerateCSS() {
@@ -367,7 +388,7 @@ export class CustomTheme {
     const style = this.ComputeStyle();
     const piece_characters = themeutil.PieceCharacters;
     let css = [
-      `.userdefinedboard{--dark-square-color:${style.get("dark")};--light-square-color:${style.get("light")};--square-aspect-ratio:${this.SquareAspectRatio}}`,
+      `.userdefinedboard{--dark-square-color:${style.get("dark")};--light-square-color:${style.get("light")};--square-aspect-ratio:${style.get("aspect")}}`,
     ];
     let query_selector = "";
     let i = 0;
@@ -402,6 +423,83 @@ export class CustomTheme {
       }
     }
     return css.join("");
+  }
+
+  ToStyleFile() {
+    function absolute_path_to_relative_path(url) {
+      if (typeof url != "string") {
+        return null;
+      }
+      if (url.startsWith("data:")) {
+        return url;
+      } else if (url.startsWith("blob:")) {
+        return "";
+      } else {
+        return url.replace(
+          CSSURLAbsolutePathToRelativePathMatcher,
+          "./assets/",
+        );
+      }
+    }
+    const style = this.ComputeStyle();
+    const piece_characters = themeutil.PieceCharacters;
+    let result = [
+      `dark\x02${style.get("dark")}`,
+      `light\x02${style.get("light")}`,
+      `aspect\x02${style.get("aspect")}`,
+    ];
+    let i = 0;
+    let value = style.get("board");
+    if (value) {
+      result.push(`board\x02${absolute_path_to_relative_path(value)}`);
+    }
+    for (i = 0; i < piece_characters.length; i++) {
+      value = style.get(`w${piece_characters[i]}`);
+      if (value) {
+        result.push(
+          `w${piece_characters[i]}\x02${absolute_path_to_relative_path(value)}`,
+        );
+      }
+    }
+    for (i = 0; i < piece_characters.length; i++) {
+      value = style.get(`b${piece_characters[i]}`);
+      if (value) {
+        result.push(
+          `b${piece_characters[i]}\x02${absolute_path_to_relative_path(value)}`,
+        );
+      }
+    }
+    return result.join("\x01");
+  }
+
+  FromStyleFile(FileText) {
+    if (typeof FileText != "string") {
+      throw TypeError();
+    }
+    let entries = FileText.split("\x01");
+    let entry = "";
+    let key = "";
+    let value = "";
+    let i = 0;
+    this.ClearAll();
+    for (i = 0; i < entries.length; i++) {
+      entry = entries[i];
+      key = entry.substring(0, entry.indexOf("\x02"));
+      value = entry.substring(entry.indexOf("\x02") + 1);
+      if (key == "light") {
+        this.LightSquareColor = value;
+      } else if (key == "dark") {
+        this.DarkSquareColor = value;
+      } else if (key == "aspect") {
+        this.SquareAspectRatio = parseFloat(value) || 0;
+      } else if (key == "board") {
+        this.BoardImageURL = value;
+      } else if (key.startsWith("w")) {
+        this.PieceImageURLsWhiteOrientation.set(key.substring(1), value);
+      } else if (key.startsWith("b")) {
+        this.PieceImageURLsBlackOrientation.set(key.substring(1), value);
+      }
+    }
   }
 }
 
@@ -447,8 +545,8 @@ export class CustomThemeApp {
               onclick: onreset,
               disabled: reset_disabled,
               title: reset_disabled
-                ? "The image is already using the image provided by current theme. Images will change when you change board or piece theme."
-                : "Click to reset the image to the image provided by current theme. Images will change when you change board or piece theme.",
+                ? "The image is already using the image provided by current theme. Images will change when you change board or piece theme.\nNote: If you are using user defined graphics as your current theme, please select another theme to see the change."
+                : "Click to reset the image to the image provided by current theme. Images will change when you change board or piece theme.\nNote: If you are using user defined graphics as your current theme, please select another theme to see the change.",
             },
             "Reset image",
           ),
@@ -466,7 +564,13 @@ export class CustomThemeApp {
         ]),
       ]);
     }
-    function generate_color_selection_row(title, color_hex, onchange, onreset) {
+    function generate_color_selection_row(
+      title,
+      color_hex,
+      onchange,
+      onreset,
+      reset_disabled,
+    ) {
       return m("div.custom-theme-input", [
         m("p.custom-theme-title", title),
         m("input[type=color]", {
@@ -482,6 +586,7 @@ export class CustomThemeApp {
             title:
               "Click to reset color of light / dark square to current theme's color. Color will change when you change board theme.",
             onclick: onreset,
+            disabled: reset_disabled,
           },
           "Reset",
         ),
@@ -516,7 +621,7 @@ export class CustomThemeApp {
           {
             type: "button",
             title:
-              "Click to reset everything to the data provided by the current theme. Images will change when you change board or piece theme.",
+              "Click to reset everything to the data provided by the current theme. Images will change when you change board or piece theme.\nNote: If you are using user defined graphics as your current theme, please select another theme to see the change.",
             onclick: () => {
               this.CustomThemeHandler.ResetAll();
               this.Render();
@@ -544,11 +649,13 @@ export class CustomThemeApp {
         style.get("light"),
         (e) => {
           this.CustomThemeHandler.LightSquareColor = e.target.value;
+          this.Render();
         },
         () => {
           this.CustomThemeHandler.LightSquareColor = "";
           this.Render();
         },
+        this.CustomThemeHandler.IsSquareColorDefault("light"),
       ),
     );
     vnodes.push(
@@ -557,18 +664,20 @@ export class CustomThemeApp {
         style.get("dark"),
         (e) => {
           this.CustomThemeHandler.DarkSquareColor = e.target.value;
+          this.Render();
         },
         () => {
           this.CustomThemeHandler.DarkSquareColor = "";
           this.Render();
         },
+        this.CustomThemeHandler.IsSquareColorDefault("dark"),
       ),
     );
     vnodes.push(
       m("div.custom-theme-input", [
         m("p.custom-theme-title", "Square aspect ratio"),
         m("input[type=number]", {
-          value: this.CustomThemeHandler.SquareAspectRatio.toFixed(3),
+          value: parseFloat(style.get("aspect")).toFixed(3),
           min: 0.1,
           max: 10,
           step: 0.001,
@@ -593,6 +702,7 @@ export class CustomThemeApp {
               this.CustomThemeHandler.ResetSquareAspectRatio();
               this.Render();
             },
+            disabled: this.CustomThemeHandler.IsSquareAspectRatioDefault(),
           },
           "Reset",
         ),
@@ -730,8 +840,20 @@ export class CustomThemeApp {
     return this.CustomThemeHandler.GenerateCSS();
   }
 
-  OnUserLoadedStyles() {
-    this.CustomThemeHandler.LoadFromUploadedStyles();
+  LoadCurrentStyle(UseDefaultForUndefinedImage = false) {
+    this.CustomThemeHandler.LoadFromCurrentStyle(UseDefaultForUndefinedImage);
     this.Render();
+  }
+
+  LoadFromStyleFileAndGetCSS(FileText) {
+    if (typeof FileText != "string") {
+      throw TypeError();
+    }
+    this.CustomThemeHandler.FromStyleFile(FileText);
+    return this.CustomThemeHandler.GenerateCSS();
+  }
+
+  ToStyleFile() {
+    return this.CustomThemeHandler.ToStyleFile();
   }
 }
