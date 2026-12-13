@@ -39,7 +39,7 @@ export function ParseSinglePGN(PGNString) {
       }
       headers.set(header, value.slice(1, -1));
     } else {
-      movetext = texts.slice(i).join(" ");
+      movetext = texts.slice(i).join("\n");
       break;
     }
   }
