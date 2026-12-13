@@ -8,7 +8,9 @@ const WebSocketServer = WebSocket.Server;
 const PathSplitterMatcher = new RegExp("/", "g");
 const JSONSplitterMatcher = new RegExp("(?<=\\:|\\;|\\,)", "g");
 const OutputDirectory = "/public";
-const OutputDirectoryRoot = OutputDirectory + "/";
+const OutputDirectoryRoot = `${OutputDirectory}/`;
+const IndexHtmlPath = `${OutputDirectory}/index.html`;
+const EmbedHtmlPath = `${OutputDirectory}/embed.html`;
 
 let port = 5015;
 
@@ -249,7 +251,34 @@ if (cluster.isMaster) {
                     );
                 } else {
                   res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
-                  res.setHeader("Cross-Origin-Embedder-Policy", "require-corp");
+                  if (req.path.startsWith(IndexHtmlPath)) {
+                    res.setHeader(
+                      "Cross-Origin-Embedder-Policy",
+                      "require-corp",
+                    );
+                    res.setHeader(
+                      "Content-Security-Policy",
+                      "frame-ancestors 'none';",
+                    );
+                  } else if (req.path.startsWith(EmbedHtmlPath)) {
+                    res.setHeader(
+                      "Cross-Origin-Embedder-Policy",
+                      "credentialless",
+                    );
+                    res.setHeader(
+                      "Cross-Origin-Resource-Policy",
+                      "cross-origin",
+                    );
+                    res.setHeader(
+                      "Content-Security-Policy",
+                      "frame-ancestors *;",
+                    );
+                  } else {
+                    res.setHeader(
+                      "Cross-Origin-Embedder-Policy",
+                      "require-corp",
+                    );
+                  }
                   //res.setHeader("Cache-Control", "no-store,no-cache,must-revalidate,post-check=0,pre-check=0");
                   next();
                 }
@@ -310,12 +339,12 @@ if (cluster.isMaster) {
 
   app.all("/", function (req, res) {
     console.log("[HTTP Server Worker %d] Redirect to index page.", process.pid);
-    res.redirect(`${OutputDirectory}/index.html`);
+    res.redirect(IndexHtmlPath);
   });
 
   app.all(OutputDirectoryRoot, function (req, res) {
     console.log("[HTTP Server Worker %d] Redirect to index page.", process.pid);
-    res.redirect(`${OutputDirectory}/index.html`);
+    res.redirect(IndexHtmlPath);
   });
 
   const httpserver = app.listen(port, function () {

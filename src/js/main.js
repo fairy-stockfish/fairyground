@@ -45,7 +45,7 @@ function GoToErrorPage(Title, Description) {
     }
   }
   window.location.replace(
-    `${window.location.protocol}//${window.location.host}${error_page_path}#${query.toString()}`,
+    `${window.location.origin}${error_page_path}#${query.toString()}`,
   );
 }
 

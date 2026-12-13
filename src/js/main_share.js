@@ -4,6 +4,9 @@ const MAX_URL_LENGTH = 2097152;
 const MAX_URL_LENGTH_INPUT = 512000;
 const MAX_URL_LENGTH_SAFARI = 81920;
 
+const official_online_fairyground_url = "https://play.fairy-stockfish.org";
+const current_fairyground_url = window.location.origin;
+
 function GoToErrorPage(Title, Description) {
   let query = new URLSearchParams();
   query.append("title", Title);
@@ -20,7 +23,7 @@ function GoToErrorPage(Title, Description) {
     }
   }
   window.location.replace(
-    `${window.location.protocol}//${window.location.host}${error_page_path}#${query.toString()}`,
+    `${window.location.origin}${error_page_path}#${query.toString()}`,
   );
 }
 
@@ -60,6 +63,9 @@ if (window.location.hash == "") {
     const { type, data } = event.data;
     if (type == "SHARE") {
       bc.close();
+
+      let use_official = false;
+
       const css = data.css;
       const style = data.style;
       const pgn = data.pgn;
@@ -96,6 +102,8 @@ if (window.location.hash == "") {
           url.hostname = "play.fairy-stockfish.org";
           url.port = "";
           url.protocol = "https:";
+          url.pathname = "/";
+          use_official = true;
         }
       }
 
@@ -146,8 +154,26 @@ if (window.location.hash == "") {
       };
       document.getElementById("app").hidden = false;
 
-      const fairyview_url = new URL("https://fairyview.pages.dev");
+      const fairyview_url = new URL(
+        use_official
+          ? official_online_fairyground_url
+          : current_fairyground_url,
+      );
       const fairyview_search = new URLSearchParams();
+
+      let embed_page_path = window.location.pathname;
+      if (embed_page_path.endsWith("/")) {
+        embed_page_path += "embed.html";
+      } else {
+        embed_page_path = embed_page_path.replace(/share(.html)?/, "");
+        if (embed_page_path.endsWith("/")) {
+          embed_page_path += "embed.html";
+        } else {
+          embed_page_path += "/embed.html";
+        }
+      }
+
+      fairyview_url.pathname = use_official ? "/embed" : embed_page_path;
 
       function on_css_url_ready() {
         fairyview_url.search = fairyview_search.toString();
@@ -187,26 +213,9 @@ if (window.location.hash == "") {
         `${move_list_style.includes("half") ? 1 : 0}`,
       );
       fairyview_search.append("bol", "11101111");
-      fetch(`assets/theme-ui-${theme}.css`)
-        .then((response) => {
-          if (!response.ok) {
-            fairyview_search.append("css", encoded_css);
-            on_css_url_ready();
-          }
-          return response.text();
-        })
-        .then((content) => {
-          fairyview_search.append(
-            "css",
-            lzmalib.EncodeQuery(`${css}\n${content}`),
-          );
-          on_css_url_ready();
-        })
-        .catch((error) => {
-          console.error("There has been a problem when fetching CSS:", error);
-          fairyview_search.append("css", encoded_css);
-          on_css_url_ready();
-        });
+      fairyview_search.append("thm", theme);
+      fairyview_search.append("css", encoded_css);
+      on_css_url_ready();
     }
   };
   bc.postMessage({ type: "GET_SHARE_INFO" });

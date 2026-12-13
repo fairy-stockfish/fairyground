@@ -2,6 +2,21 @@
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Embedder-Policy: require-corp
 
+/
+  Content-Security-Policy: frame-ancestors 'none';
+
+/index*
+  Content-Security-Policy: frame-ancestors 'none';
+
+/share*
+  Content-Security-Policy: frame-ancestors 'none';
+
+/embed*
+  ! Cross-Origin-Embedder-Policy
+  Cross-Origin-Embedder-Policy: credentialless
+  Cross-Origin-Resource-Policy: cross-origin
+  Content-Security-Policy: frame-ancestors *;
+
 /*.avif
   Cache-Control: public,max-age=86400,must-revalidate,stale-while-revalidate=2419200
   CDN-Cache-Control: public,max-age=10,stale-while-revalidate=590
