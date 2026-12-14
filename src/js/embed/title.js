@@ -43,7 +43,7 @@ export class TitleWidget {
     this.GoToEventSite.textContent = "Go to site of this game";
     this.OpenWithFairyground = document.createElement("a");
     this.OpenWithFairyground.classList.add("menu-element");
-    this.OpenWithFairyground.textContent = "Open with fairyground";
+    this.OpenWithFairyground.textContent = "Open playable board";
     this.OpenWithPychess = document.createElement("a");
     this.OpenWithPychess.classList.add("menu-element");
     this.OpenWithPychess.textContent = "Open with Pychess";
@@ -54,7 +54,7 @@ export class TitleWidget {
     this.GoToGithub = document.createElement("a");
     this.GoToGithub.classList.add("menu-element");
     this.GoToGithub.textContent = "Go to Github page of this project";
-    this.GoToGithub.href = "https://github.com/yjf2002ghty/fairyview";
+    this.GoToGithub.href = "https://github.com/fairy-stockfish/fairyground";
     this.Menu.appendChild(this.CopyFEN);
     this.Menu.appendChild(this.CopySFEN);
     this.Menu.appendChild(this.SavePGN);
@@ -62,9 +62,9 @@ export class TitleWidget {
     // this.Menu.appendChild(this.SaveImage);
     this.Menu.appendChild(this.GoToEventSite);
     this.Menu.appendChild(this.OpenWithFairyground);
-    this.Menu.appendChild(this.OpenWithPychess);
+    // this.Menu.appendChild(this.OpenWithPychess);
     this.Menu.appendChild(document.createElement("hr"));
-    this.Menu.appendChild(this.GenerateNewLink);
+    // this.Menu.appendChild(this.GenerateNewLink);
     this.Menu.appendChild(this.GoToGithub);
     this.Wrapper.appendChild(this.MenuButton);
     this.Wrapper.appendChild(this.TitleText);

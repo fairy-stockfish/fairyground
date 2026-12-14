@@ -66,7 +66,6 @@ if (window.location.hash == "") {
 
       let use_official = false;
 
-      const css = data.css;
       const style = data.style;
       const pgn = data.pgn;
       const ini = data.ini;
@@ -76,11 +75,10 @@ if (window.location.hash == "") {
       const move_list_style = data.move_list_style;
       const current_move_index = data.current_move_index;
 
-      console.log(css);
+      console.log(style);
       console.log(pgn);
       console.log(ini);
 
-      const encoded_css = lzmalib.EncodeQuery(css);
       const encoded_pgn = lzmalib.EncodeQuery(pgn);
       const encoded_style = lzmalib.EncodeQuery(style);
       const encoded_ini = ini ? lzmalib.EncodeQuery(ini) : null;
@@ -214,7 +212,7 @@ if (window.location.hash == "") {
       );
       fairyview_search.append("bol", "11101111");
       fairyview_search.append("thm", theme);
-      fairyview_search.append("css", encoded_css);
+      fairyview_search.append("css", encoded_style);
       on_css_url_ready();
     }
   };

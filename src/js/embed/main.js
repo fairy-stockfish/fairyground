@@ -2,7 +2,7 @@ import * as queryutil from "./decompression.js";
 import * as pgnutil from "./pgn.js";
 import * as ffishlib from "./ffish.js";
 import * as fairyview from "./fairyview.js";
-import * as fairyground from "./fairyground.js";
+import * as cssutil from "./css.js";
 
 const fake_url = new URL(window.location.href.replace("#", "?"));
 const params = new URLSearchParams(fake_url.search);
@@ -53,7 +53,7 @@ function AfterInitialization() {
   config.MouseScrollToMove = scroll_to_move;
   config.AllowDrawingsOnBoard = allow_drawing;
   config.UseCustomGraphics = use_custom_graphics;
-  config.AnalysisBoardURL = fairyground.GetFairygroundLink();
+  config.AnalysisBoardURL = window.location.href.replace("/embed", "/share");
   let fairyviewcontainer = document.createElement("div");
   fairyviewcontainer.classList.add("fairyview-container");
   document.body.appendChild(fairyviewcontainer);
@@ -89,8 +89,8 @@ function AfterInitialization() {
   queryutil.Free();
   // Free PGN library as we no longer use it.
   pgnutil.Free();
-  // Free Fairyground library as we no longer use it.
-  fairyground.Free();
+  // Free CSS library as we no longer use it.
+  cssutil.Free();
 }
 
 function main() {
@@ -104,8 +104,8 @@ function main() {
     if (CSS_raw) {
       let element = document.createElement("style");
       element.style = "text/css";
-      element.appendChild(
-        document.createTextNode(queryutil.DecodeQuery(CSS_raw)),
+      element.textContent = cssutil.StyleFileToCSS(
+        queryutil.DecodeQuery(CSS_raw),
       );
       document.head.appendChild(element);
     }

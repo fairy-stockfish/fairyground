@@ -6949,7 +6949,6 @@ const App = () => {
       const { type, data } = event.data;
       if (type == "GET_SHARE_INFO") {
         current_theme.ResetAll();
-        const css = current_theme.GenerateCSS();
         const style = current_theme.ToStyleFile();
         const pgn = `${gametree.GetHeaderString("?", "?")}\n${gametree.ToString(ffish.Notation.SAN, true)}`;
         const ini = variants_ini_handler.Get(gametree.Variant) || null;
@@ -6961,7 +6960,6 @@ const App = () => {
         bc.postMessage({
           type: "SHARE",
           data: {
-            css: css,
             style: style,
             pgn: pgn,
             ini: ini,
