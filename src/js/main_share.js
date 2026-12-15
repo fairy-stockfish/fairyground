@@ -54,6 +54,13 @@ if (!theme || !/^[A-Za-z0-9_-]+$/.test(theme)) {
   theme = "dark";
 }
 
+if (typeof sessionStorage === "undefined") {
+  GoToErrorPage(
+    "Browser Not Supported",
+    "sessionStorage is not available in current browser environment.",
+  );
+}
+
 if (window.location.hash == "") {
   const bc = new BroadcastChannel("fairyground-share-game");
   window.addEventListener("beforeunload", () => {
@@ -163,12 +170,7 @@ if (window.location.hash == "") {
       if (embed_page_path.endsWith("/")) {
         embed_page_path += "embed.html";
       } else {
-        embed_page_path = embed_page_path.replace(/share(.html)?/, "");
-        if (embed_page_path.endsWith("/")) {
-          embed_page_path += "embed.html";
-        } else {
-          embed_page_path += "/embed.html";
-        }
+        embed_page_path = embed_page_path.replace("/share", "/embed");
       }
 
       fairyview_url.pathname = use_official ? "/embed" : embed_page_path;
