@@ -131,6 +131,7 @@ export var StyleFileToCSS = function (FileArrayBuffer) {
     return null;
   }
   let css = [];
+  let query_selector;
   map.forEach((value, key) => {
     if (key == "light") {
       css.push(`.userdefinedboard{--light-square-color:${value}}`);

@@ -221,7 +221,14 @@ if (window.location.hash == "") {
   bc.postMessage({ type: "GET_SHARE_INFO" });
 } else {
   const url = new URL(window.location.href);
-  url.pathname = url.pathname.replace(/\/share(.html)?/, "/index.html");
+  let index_path = "/";
+  if (
+    window.location.hostname == "localhost" ||
+    window.location.hostname == "127.0.0.1"
+  ) {
+    index_path = "/index.html";
+  }
+  url.pathname = url.pathname.replace(/\/share(.html)?/, index_path);
   sessionStorage.setItem("IsFromSharedGame", "1");
   window.location.replace(url.toString());
 }

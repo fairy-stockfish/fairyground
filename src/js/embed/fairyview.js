@@ -296,9 +296,7 @@ export class FairyView {
       );
     }
     setTimeout(() => {
-      this.ChessgroundWidget.ChessgroundInstance.set({
-        orientation: Config.Orientation,
-      });
+      this.ChessgroundWidget.SetOrientation(Config.Orientation);
       this.ViewerWidget.GoToHalfMove(Config.InitialHalfMove);
     }, 50);
     // this.TitleWidget.SetSaveImageCallback(()=>{

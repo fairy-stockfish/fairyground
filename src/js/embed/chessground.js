@@ -998,6 +998,21 @@ export class ChessgroundWidget {
     this.ShowSymbol(this.SymbolText, this.SymbolSquare);
   }
 
+  SetOrientation(Orientation) {
+    if (typeof Orientation != "string") {
+      throw TypeError();
+    }
+    this.ChessgroundInstance.set({
+      orientation: Orientation,
+    });
+    updateInnerCoordinateColor(
+      this.ChessgroundInstance,
+      this.BoardWidth,
+      this.BoardHeight,
+    );
+    this.ShowSymbol(this.SymbolText, this.SymbolSquare);
+  }
+
   SetTheme(PieceTheme, BoardTheme) {
     if (typeof PieceTheme != "string" || typeof BoardTheme != "string") {
       throw TypeError();
