@@ -1,4 +1,4 @@
-var lzmalib = require("lzma/src/lzma-d.js");
+var lzmalib = require("lzma-web/dist/decompress.js");
 
 var BASE64_decode_replacer1 = new RegExp("-", "g");
 var BASE64_decode_replacer2 = new RegExp("_", "g");
@@ -13,10 +13,10 @@ var Base64ToArray = function (Base64String) {
       "/",
     ),
   );
-  let result = [];
+  const result = new Uint8Array(decoded.length);
   let i = 0;
   for (i = 0; i < decoded.length; i++) {
-    result.push(decoded.charCodeAt(i) - 128);
+    result[i] = decoded.charCodeAt(i);
   }
   return result;
 };
@@ -28,7 +28,7 @@ export var DecodeQuery = function (Query) {
   if (Query == "") {
     return "";
   }
-  return lzmalib.LZMA.decompress(Base64ToArray(Query));
+  return lzmalib.decompressSync(Base64ToArray(Query));
 };
 
 export var Free = function () {
