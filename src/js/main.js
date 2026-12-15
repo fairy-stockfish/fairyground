@@ -4284,7 +4284,8 @@ const App = () => {
     const fen = document.getElementById("fen").value.trim();
     const moves = document.getElementById("move").value.trim();
     const movelist = moves.split(SpaceSplitterMatcher);
-    document.getElementById("gotomovenum").value = movelist.length;
+    document.getElementById("gotomovenum").value =
+      moves == "" ? 0 : movelist.length;
 
     if (fen.length > 0) {
       stockfish.postMessage(`position fen ${fen} moves ${moves}`);
@@ -5640,15 +5641,15 @@ const App = () => {
     let span = document.createElement("spangameresult");
     span.innerText = $("#gameresult").value;
     div.appendChild(span);
+    document.body.appendChild(div);
     setTimeout(() => {
       span.style.opacity = "1";
-      span.style.fontSize = "400px";
+      span.style.fontSize = `${Math.min(window.innerWidth / 2, window.innerHeight) / 2}px`;
     }, 100);
     setTimeout(() => {
       span.style.opacity = "0";
       span.style.fontSize = "1px";
     }, 2600);
-    document.body.appendChild(div);
   };
 
   const onMouseMoveBoardSetupIdentifier = (event) => {
@@ -6945,18 +6946,20 @@ const App = () => {
     window.addEventListener("beforeunload", () => {
       bc.close();
     });
+    current_theme.ResetAll();
+    const style = customtheme.Uint8ArrayToString(
+      new Uint8Array(current_theme.ToStyleFile()),
+    );
+    const pgn = `${gametree.GetHeaderString("?", "?")}\n${gametree.ToString(ffish.Notation.SAN, true)}`;
+    const ini = variants_ini_handler.Get(gametree.Variant) || null;
+    const orientation = board_orientation;
+    const notation = dropdownNotationSystem.selectedIndex;
+    const coordinate = dropdownBoardCoordinate.selectedIndex;
+    const move_list_style = dropdownPGNStyle.value;
+    const current_move_index = inputHalfMoveNumber.value;
     bc.onmessage = (event) => {
       const { type, data } = event.data;
       if (type == "GET_SHARE_INFO") {
-        current_theme.ResetAll();
-        const style = current_theme.ToStyleFile();
-        const pgn = `${gametree.GetHeaderString("?", "?")}\n${gametree.ToString(ffish.Notation.SAN, true)}`;
-        const ini = variants_ini_handler.Get(gametree.Variant) || null;
-        const orientation = board_orientation;
-        const notation = dropdownNotationSystem.selectedIndex;
-        const coordinate = dropdownBoardCoordinate.selectedIndex;
-        const move_list_style = dropdownPGNStyle.value;
-        const current_move_index = inputHalfMoveNumber.value;
         bc.postMessage({
           type: "SHARE",
           data: {
@@ -6982,10 +6985,12 @@ const App = () => {
     const css = search.get("css");
     const pgn = search.get("pgn");
     const ini = search.get("ini");
-    let css_text, pgn_text, ini_text;
+    let css_buffer, pgn_text, ini_text;
     try {
       if (css) {
-        css_text = lzmalib.DecodeQuery(css);
+        css_buffer = customtheme.StringToUint8Array(
+          lzmalib.DecodeQuery(css),
+        ).buffer;
       }
       if (pgn) {
         pgn_text = lzmalib.DecodeQuery(pgn);
@@ -6995,7 +7000,7 @@ const App = () => {
       }
       loadGame(
         {
-          css: css_text,
+          css: css_buffer,
           ini: ini_text,
           pgn: pgn_text,
         },
@@ -7918,17 +7923,30 @@ const App = () => {
     m.redraw();
   };
 
-  const loadCustomStyleFile = (file_text, is_css = false) => {
+  const loadCustomStyleFile = (file, is_css = false) => {
+    if (typeof file != "string" && !(file instanceof ArrayBuffer)) {
+      return;
+    }
     let elem = document.getElementById("customtheme-style");
     while (elem) {
       elem.remove();
       elem = document.getElementById("customtheme-style");
     }
-    let css = is_css
-      ? file_text
-      : custom_themes.LoadFromStyleFileAndGetCSS(file_text);
     const stylesheet = document.createElement("style");
-    stylesheet.textContent = css;
+    if (is_css) {
+      if (typeof file == "string") {
+        stylesheet.textContent = file;
+      }
+    } else {
+      if (file instanceof ArrayBuffer) {
+        const result = custom_themes.LoadFromStyleFileAndGetCSS(file);
+        if (result) {
+          stylesheet.textContent = result;
+        } else {
+          alert("Malformed style file.");
+        }
+      }
+    }
     stylesheet.id = "customtheme-style";
     document.head.appendChild(stylesheet);
     changePieceSet("userdefined");
@@ -8848,16 +8866,16 @@ const App = () => {
                 "The half number to the half move to display (A turn that both player make a move is 1 full move, 2 half moves).",
               min: 0,
             }),
-            m(
-              "button#specifiedposition.iconbtn",
-              {
-                type: "button",
-                disabled: !is_ready,
-                title:
-                  "Go to move\nClick to display the position that the half move specified in the input box is moved.",
-              },
-              icon("goto"),
-            ),
+            // m(
+            //   "button#specifiedposition.iconbtn",
+            //   {
+            //     type: "button",
+            //     disabled: !is_ready,
+            //     title:
+            //       "Go to move\nClick to display the position that the half move specified in the input box is moved.",
+            //   },
+            //   icon("goto"),
+            // ),
           ]),
         ]),
         m("div.navgroup", [
@@ -13977,7 +13995,7 @@ const App = () => {
               onclick: () => {
                 DownloadFile(
                   custom_themes.ToStyleFile(),
-                  "custom_graphics.txt",
+                  "custom_graphics.map",
                   "text/plain",
                 );
               },
@@ -14012,12 +14030,12 @@ const App = () => {
         m("input#customtheme-loadstylefile", {
           hidden: true,
           type: "file",
-          accept: ".txt",
+          accept: ".map",
           onchange: (e) => {
             const selected = e.currentTarget.files[0];
             if (selected) {
               let reader = new FileReader();
-              reader.readAsText(selected);
+              reader.readAsArrayBuffer(selected);
               reader.onload = () => {
                 loadCustomStyleFile(reader.result);
                 custom_themes.LoadCurrentStyle();
@@ -14152,7 +14170,7 @@ const buttonPreviousPosition = document.getElementById("previousposition");
 const buttonInitialPosition = document.getElementById("initialposition");
 const buttonFinalPosition = document.getElementById("finalposition");
 const buttonCurrentPosition = document.getElementById("currentposition");
-const buttonSpecifiedPosition = document.getElementById("specifiedposition");
+// const buttonSpecifiedPosition = document.getElementById("specifiedposition");
 const inputHalfMoveNumber = document.getElementById("gotomovenum");
 const isGameStarted = document.getElementById("isgamestarted");
 const buttonGameStart = document.getElementById("gamestart");
@@ -15541,20 +15559,20 @@ function onMoveElementClicked(info_struct, target) {
     let spangameresultmini = document.createElement("spangameresultmini");
     //let wrapperrect = chessgroundMiniBoardWrapper.getBoundingClientRect();
 
-    //let chessgroundminirect = chessgroundMini.getBoundingClientRect();
+    const chessgroundminirect = chessgroundMini.getBoundingClientRect();
     spangameresultmini.innerText = info_struct.gameresult;
     //spangameresultmini.style.left = `${(operationrect.width / chessgroundminirect.width + wrapperrect.width / 2 / chessgroundminirect.width) * 100}%`;
     //spangameresultmini.style.top = "50%";
     div.appendChild(spangameresultmini);
+    chessgroundMiniBoardWrapper.appendChild(div);
     setTimeout(() => {
       spangameresultmini.style.opacity = "1";
-      spangameresultmini.style.fontSize = "90px";
+      spangameresultmini.style.fontSize = `${Math.min(chessgroundminirect.width / 2, chessgroundminirect.height) / 2}px`;
     }, 100);
     setTimeout(() => {
       spangameresultmini.style.opacity = "0";
       spangameresultmini.style.fontSize = "1px";
     }, 2600);
-    chessgroundMiniBoardWrapper.appendChild(div);
   }
 }
 
@@ -17422,38 +17440,38 @@ new Module().then((loadedModule) => {
     buttonSetFen.click();
   };
 
-  buttonSpecifiedPosition.onclick = function () {
-    let level = 0;
-    let pointer = gametree.CurrentMove;
-    let targetlevel = parseInt(inputHalfMoveNumber.value);
-    if (isNaN(targetlevel) || targetlevel < 0) {
-      targetlevel = 0;
-    }
-    while (pointer != gametree.MoveTree.RootNode) {
-      pointer = pointer.PreviousNode;
-      level++;
-    }
-    pointer = gametree.CurrentMove;
-    if (level > targetlevel) {
-      while (level != targetlevel) {
-        pointer = pointer.PreviousNode;
-        level--;
-      }
-      textMoves.value = gametree.GetMoveListOfMove(pointer);
-      buttonSetFen.click();
-    } else if (level < targetlevel) {
-      while (level != targetlevel) {
-        if (pointer.NextNodes[0]) {
-          pointer = pointer.NextNodes[0];
-          level++;
-        } else {
-          break;
-        }
-      }
-      textMoves.value = gametree.GetMoveListOfMove(pointer);
-      buttonSetFen.click();
-    }
-  };
+  // buttonSpecifiedPosition.onclick = function () {
+  //   let level = 0;
+  //   let pointer = gametree.CurrentMove;
+  //   let targetlevel = parseInt(inputHalfMoveNumber.value);
+  //   if (isNaN(targetlevel) || targetlevel < 0) {
+  //     targetlevel = 0;
+  //   }
+  //   while (pointer != gametree.MoveTree.RootNode) {
+  //     pointer = pointer.PreviousNode;
+  //     level++;
+  //   }
+  //   pointer = gametree.CurrentMove;
+  //   if (level > targetlevel) {
+  //     while (level != targetlevel) {
+  //       pointer = pointer.PreviousNode;
+  //       level--;
+  //     }
+  //     textMoves.value = gametree.GetMoveListOfMove(pointer);
+  //     buttonSetFen.click();
+  //   } else if (level < targetlevel) {
+  //     while (level != targetlevel) {
+  //       if (pointer.NextNodes[0]) {
+  //         pointer = pointer.NextNodes[0];
+  //         level++;
+  //       } else {
+  //         break;
+  //       }
+  //     }
+  //     textMoves.value = gametree.GetMoveListOfMove(pointer);
+  //     buttonSetFen.click();
+  //   }
+  // };
 
   buttonAnalyzeNextMove.onclick = function () {
     if (gametree.CurrentMove.NextNodes[0]) {

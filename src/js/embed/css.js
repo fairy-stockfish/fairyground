@@ -1,3 +1,89 @@
+// Latin-1 only
+export var StringToUint8Array = function (str) {
+  if (typeof str != "string") {
+    throw TypeError();
+  }
+  const uint8 = new Uint8Array(str.length);
+  let i = 0;
+  for (i = 0; i < str.length; i++) {
+    uint8[i] = str.charCodeAt(i);
+  }
+  return uint8;
+};
+
+// Latin-1 only
+var Uint8ArrayToString = function (buffer) {
+  if (!(buffer instanceof Uint8Array)) {
+    throw TypeError();
+  }
+  const CHUNK = 32768;
+  let s = [];
+  for (let i = 0; i < buffer.length; i += CHUNK) {
+    s.push(String.fromCharCode(...buffer.subarray(i, i + CHUNK)));
+  }
+  return s.join("");
+};
+
+var ArrayBufferToMap = function (FileArrayBuffer) {
+  if (!(FileArrayBuffer instanceof ArrayBuffer)) {
+    throw TypeError();
+  }
+  const uint8 = new Uint8Array(FileArrayBuffer);
+  const result = new Map([["", ""]]);
+  let i = 0;
+  let state = 0;
+  let length = 0;
+  let key;
+  let value;
+  result.clear();
+  while (i < uint8.length) {
+    if (uint8.length - i < 4) {
+      console.error("File is truncated.");
+      return null;
+    }
+    length =
+      uint8[i] +
+      (uint8[i + 1] << 8) +
+      (uint8[i + 2] << 16) +
+      (uint8[i + 3] << 24);
+    i += 4;
+    if (i + length > uint8.length) {
+      console.error("File is truncated.");
+      return null;
+    }
+    if (state == 0) {
+      key = Uint8ArrayToString(uint8.subarray(i, i + length));
+      state = 1;
+    } else if (state == 1) {
+      value = Uint8ArrayToString(uint8.subarray(i, i + length));
+      result.set(key, value);
+      state = 0;
+    } else {
+      return null;
+    }
+    i += length;
+  }
+  if (state == 1) {
+    console.error("File is truncated.");
+    return null;
+  }
+  return result;
+};
+
+var FileStringToDataURL = function (FileString) {
+  if (typeof FileString != "string") {
+    throw TypeError();
+  }
+  if (!FileString.startsWith("file:")) {
+    return FileString;
+  }
+  const comma_index = FileString.indexOf(",");
+  if (comma_index < 0) {
+    return "";
+  }
+  return `data:${FileString.slice(5, comma_index)};base64,${btoa(FileString.slice(comma_index + 1))}`;
+};
+
 var PieceIDToChessgroundCSSSelector = function (PieceID, Orientation) {
   if (typeof PieceID != "string" || typeof Orientation != "string") {
     throw TypeError();
@@ -36,20 +122,16 @@ var PieceIDToChessgroundCSSSelector = function (PieceID, Orientation) {
   }
 };
 
-export var StyleFileToCSS = function (FileText) {
-  if (typeof FileText != "string") {
+export var StyleFileToCSS = function (FileArrayBuffer) {
+  if (!(FileArrayBuffer instanceof ArrayBuffer)) {
     throw TypeError();
   }
-  let entries = FileText.split("\x01");
-  let entry = "";
-  let key = "";
-  let value = "";
-  let i = 0;
+  const map = ArrayBufferToMap(FileArrayBuffer);
+  if (!map) {
+    return null;
+  }
   let css = [];
-  for (i = 0; i < entries.length; i++) {
-    entry = entries[i];
-    key = entry.substring(0, entry.indexOf("\x02"));
-    value = entry.substring(entry.indexOf("\x02") + 1);
+  map.forEach((value, key) => {
     if (key == "light") {
       css.push(`.userdefinedboard{--light-square-color:${value}}`);
     } else if (key == "dark") {
@@ -58,20 +140,28 @@ export var StyleFileToCSS = function (FileText) {
       css.push(`.userdefinedboard{--square-aspect-ratio:${value}}`);
     } else if (key == "board") {
       css.push(
-        `.userdefinedboard cg-board::before{background-image:url("${value}")}`,
+        `.userdefinedboard cg-board::before{background-image:url("${FileStringToDataURL(value)}")}`,
       );
     } else if (key.startsWith("w")) {
       query_selector = PieceIDToChessgroundCSSSelector(key.slice(1), "white");
-      css.push(`${query_selector}{background-image:url("${value}")}`);
+      css.push(
+        `${query_selector}{background-image:url("${FileStringToDataURL(value)}")}`,
+      );
     } else if (key.startsWith("b")) {
       query_selector = PieceIDToChessgroundCSSSelector(key.slice(1), "black");
-      css.push(`${query_selector}{background-image:url("${value}")}`);
+      css.push(
+        `${query_selector}{background-image:url("${FileStringToDataURL(value)}")}`,
+      );
     }
-  }
+  });
   return css.join("");
 };
 
 export var Free = function () {
+  StringToUint8Array = null;
+  Uint8ArrayToString = null;
+  ArrayBufferToMap = null;
+  FileStringToDataURL = null;
   PieceIDToChessgroundCSSSelector = null;
   StyleFileToCSS = null;
   Free = null;

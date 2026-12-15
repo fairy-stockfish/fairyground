@@ -104,9 +104,10 @@ function main() {
     if (CSS_raw) {
       let element = document.createElement("style");
       element.style = "text/css";
-      element.textContent = cssutil.StyleFileToCSS(
-        queryutil.DecodeQuery(CSS_raw),
-      );
+      element.textContent =
+        cssutil.StyleFileToCSS(
+          cssutil.StringToUint8Array(queryutil.DecodeQuery(CSS_raw)).buffer,
+        ) ?? "";
       document.head.appendChild(element);
     }
     if (variants_ini_raw) {
@@ -174,7 +175,8 @@ function main() {
         use_custom_graphics = true;
       }
     }
-  } catch {
+  } catch (error) {
+    console.error(error);
     let errdiv = document.createElement("div");
     errdiv.classList.add("error-message-div");
     let errmsg = document.createElement("p");
