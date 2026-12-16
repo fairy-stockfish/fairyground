@@ -7,13 +7,14 @@ export class VariantIniHandler {
     if (typeof INI != "string") {
       throw TypeError();
     }
-    this.INIText += `${INI.replace(/\r\n|\r/g, "\n")}\n`;
+    this.INIText = `${INI.replace(/\r\n|\r/g, "\n")}\n${this.INIText}`;
   }
 
   Get(Variant) {
     if (typeof Variant != "string") {
       throw TypeError();
     }
+    const matcher = new RegExp(`^\\[${Variant}(:.*)?\\]$`);
     let result = [];
     let state = 0;
     let i = 0;
@@ -25,7 +26,7 @@ export class VariantIniHandler {
         continue;
       } else if (line.startsWith("[") && line.endsWith("]")) {
         if (state == 0) {
-          if (line.startsWith(`[${Variant}`)) {
+          if (matcher.test(line)) {
             state = 1;
             result.push(line);
           }

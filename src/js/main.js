@@ -5483,22 +5483,24 @@ const App = () => {
     }
   };
 
-  const updateVariantDropdownTitles = () => {
-    const variantdropdown = $("#dropdown-variant");
-    let i = 0;
-    let index = 0;
-    for (i = 0; i < variantdropdown.children.length; i++) {
-      index = variantsettings[0].indexOf(variantdropdown.children[i].value);
-      if (index < 0) {
-        continue;
-      }
-      variantdropdown.children[i].title = variantsettings[2][index];
-    }
-  };
+  // const updateVariantDropdownTitles = () => {
+  //   const variantdropdown = $("#dropdown-variant");
+  //   let i = 0;
+  //   let index = 0;
+  //   for (i = 0; i < variantdropdown.children.length; i++) {
+  //     index = variantsettings[0].indexOf(variantdropdown.children[i].value);
+  //     if (index < 0) {
+  //       continue;
+  //     }
+  //     variantdropdown.children[i].title = variantsettings[2][index];
+  //   }
+  // };
 
   const updateVariantDropdown = () => {
-    const varianttypedropdown = $("#dropdown-varianttype");
-    const variantdropdown = $("#dropdown-variant");
+    const varianttypedropdown = document.getElementById("dropdown-varianttype");
+    const variantdropdown = document.getElementById("dropdown-variant");
+    const current_value =
+      variantdropdown.value == "" ? null : variantdropdown.value;
     const selectedtype =
       varianttypedropdown[varianttypedropdown.selectedIndex].value;
     if (selectedtype == "") {
@@ -5537,9 +5539,14 @@ const App = () => {
       }
       variantdropdown.appendChild(option);
     });
-    let chess_index_in_variants = variants.indexOf("chess");
-    variantdropdown.selectedIndex =
-      chess_index_in_variants < 0 ? 0 : chess_index_in_variants;
+    const current_index_in_variants = variants.indexOf(current_value);
+    const chess_index_in_variants = variants.indexOf("chess");
+    if (current_index_in_variants >= 0) {
+      variantdropdown.selectedIndex = current_index_in_variants;
+    } else {
+      variantdropdown.selectedIndex =
+        chess_index_in_variants < 0 ? 0 : chess_index_in_variants;
+    }
     //updateVariantDropdownTitles();
   };
 
@@ -5725,18 +5732,17 @@ const App = () => {
             ) {
               return;
             }
-            if (line.startsWith("option")) {
+            if (line.startsWith("option ")) {
               if (line.startsWith("option name UCI_Variant")) {
                 allvariants = line
                   .replace(
                     "option name UCI_Variant type combo default chess var ",
                     "",
                   )
-                  .replace(/ var /g, " ")
-                  .split(" ")
+                  .split(" var ")
                   .sort();
                 console.log(
-                  "Detected UCI_Variant parameter from Fairy-Stockfish. Updating variants and dropdowns...",
+                  "Detected UCI_Variant parameter from Fairy-Stockfish. Updating variants...",
                 );
                 if (!fairystockfishloaded) {
                   fairystockfishloaded = true;
@@ -5755,7 +5761,7 @@ const App = () => {
                 $("#move").value += " " + line.split(" ")[1];
                 $("#set").click();
               }
-              engineoutput += line + "\n";
+              engineoutput += `${line}\n`;
               if (fge.state.analysis_engine instanceof fge.Engine) {
                 if (!fge.state.analysis_engine.IsUsing) {
                   $("#engineoutputline").value = line;
@@ -5768,10 +5774,7 @@ const App = () => {
             }
             m.redraw();
           });
-          whenBundleReady(() => {
-            loadMyVariantsIntoEngine();
-            getVariants();
-          });
+          getVariants();
         },
         (err) => {
           console.error(err);
@@ -5812,14 +5815,9 @@ const App = () => {
   const onSelectVariantsFile = async (e) => {
     const selected = e.currentTarget.files[0];
     if (selected instanceof File) {
-      const FS = stockfish.FS;
-      const buffer = await selected.arrayBuffer();
-      const array = new Uint8Array(buffer);
-      const filename = "/" + selected.name;
-      FS.writeFile(filename, array);
-      stockfish.postMessage(`check ${filename}`);
-      stockfish.postMessage(`load ${filename}`);
-      getVariants();
+      const text = await selected.text();
+      const filename = `/${selected.name}`;
+      loadIniIntoEngine(text, filename, true);
     }
   };
 
@@ -6266,33 +6264,30 @@ const App = () => {
     variantsettings[4].push("");
   };
 
-  // Loads the saved variants into the engine. ffish.js loads them in
-  // main.js.
-  const loadMyVariantsIntoEngine = () => {
+  // Loads the saved variants into the engine. ffish.js loads them after
+  // ffish.js module is loaded.
+  const loadMyVariantsIntoEngine = (on_finished) => {
     const entries = myVariants();
     if (entries.length == 0) {
+      if (typeof on_finished == "function") {
+        on_finished();
+      }
       return;
     }
     const filename = "/fairyground-my-variants.ini";
-    stockfish.FS.writeFile(filename, myVariantsApi().libraryText(entries));
-    stockfish.postMessage(`load ${filename}`);
-    entries.forEach((entry) =>
-      registerEditorVariant(
-        entry.name,
-        entry.name,
-        "Saved in the variant editor.",
-      ),
-    );
-  };
-  // The saved variants are read by bundle.js, which may still load.
-  const whenBundleReady = (callback) => {
-    if (myVariantsApi() || document.readyState != "loading") {
-      callback();
-    } else {
-      document.addEventListener("DOMContentLoaded", () => callback(), {
-        once: true,
-      });
-    }
+    const content = myVariantsApi().libraryText(entries);
+    loadIniIntoEngine(content, filename).then(() => {
+      entries.forEach((entry) =>
+        registerEditorVariant(
+          entry.name,
+          entry.name,
+          "Saved in the variant editor.",
+        ),
+      );
+      if (typeof on_finished == "function") {
+        on_finished();
+      }
+    });
   };
 
   // Runs engine commands for the variant editor one after another.
@@ -6336,35 +6331,40 @@ const App = () => {
     );
   // Loads a variants.ini into ffish.js and the engine. Resolves when
   // the engine reported its updated list of variants.
-  const loadIniIntoEngine = (text, filename) =>
-    queueEngineTask(
-      () =>
-        new Promise((resolve) => {
-          if (stockfish_state != "READY" || !stockfish || !ffish) {
-            resolve(false);
-            return;
+  const loadIniIntoEngine = (text, filename, check_ini = false) =>
+    queueEngineTask(() => {
+      console.log("Started:", filename);
+      return new Promise((resolve) => {
+        if (stockfish_state != "READY" || !stockfish || !ffish) {
+          resolve(false);
+          return;
+        }
+        try {
+          ffish.loadVariantConfig(text);
+          stockfish.FS.writeFile(filename, text);
+          variants_ini_handler.Append(text);
+        } catch (e) {
+          console.error(e);
+          resolve(false);
+          return;
+        }
+        const listener = (line) => {
+          if (line == "uciok") {
+            stockfish.removeMessageListener(listener);
+            ini_engine_quiet = false;
+            console.log("Resolved:", filename);
+            resolve(true);
           }
-          try {
-            ffish.loadVariantConfig(text);
-            stockfish.FS.writeFile(filename, text);
-          } catch (e) {
-            console.error(e);
-            resolve(false);
-            return;
-          }
-          const listener = (line) => {
-            if (line == "uciok") {
-              stockfish.removeMessageListener(listener);
-              ini_engine_quiet = false;
-              resolve(true);
-            }
-          };
-          ini_engine_quiet = true;
-          stockfish.addMessageListener(listener);
-          stockfish.postMessage(`load ${filename}`);
-          getVariants();
-        }),
-    );
+        };
+        ini_engine_quiet = true;
+        stockfish.addMessageListener(listener);
+        if (check_ini) {
+          stockfish.postMessage(`check ${filename}`);
+        }
+        stockfish.postMessage(`load ${filename}`);
+        getVariants();
+      });
+    });
   const isLoadedVariant = (id) =>
     allvariants.includes(id) &&
     ffish &&
@@ -6556,10 +6556,9 @@ const App = () => {
       return;
     }
     if (fresh.length > 0) {
-      await loadIniIntoEngine(
-        library.libraryText(fresh),
-        "/fairyground-save.ini",
-      );
+      const ini_to_load = library.libraryText(fresh);
+      variants_ini_handler.Append(ini_to_load);
+      await loadIniIntoEngine(ini_to_load, "/fairyground-save.ini");
     }
     const loaded = fresh
       .map((s) => s.name)
@@ -6822,6 +6821,9 @@ const App = () => {
       const raw = params.get(name);
       return raw == null ? "" : raw.trim();
     };
+    if (params.size == 0) {
+      return null;
+    }
     return {
       variant: value("variant"),
       fen: value("fen"),
@@ -6886,6 +6888,9 @@ const App = () => {
     }
     url_state_applied = true;
     const state = readUrlState();
+    if (!state) {
+      return;
+    }
     if (state.variant != "" && !allvariants.includes(state.variant)) {
       console.warn(
         `Unknown variant '${state.variant}' in the URL. Ignoring it.`,
@@ -7034,7 +7039,9 @@ const App = () => {
           pgn_object.headers.get("Variant") || "chess"
         ).toLowerCase();
         const is960 = variant.endsWith("960");
-        const fen = pgn_object.headers.get("FEN") || ffish.startingFen(variant);
+        const variant_id = is960 ? variant.replace(/960$/, "") : variant;
+        const fen =
+          pgn_object.headers.get("FEN") || ffish.startingFen(variant_id);
         const event = pgn_object.headers.get("Event") || "?";
         const site = pgn_object.headers.get("Site") || "?";
         const date = pgn_object.headers.get("Date") || Date.now();
@@ -7055,8 +7062,8 @@ const App = () => {
         ].join("\x02");
         const set_pgn_string = `${fen}\x01\x01${pgn_object.moves}\x01${headers}`;
         if (
-          !allvariants.includes(variant) ||
-          !ffish.variants().split(" ").includes(variant)
+          !allvariants.includes(variant_id) ||
+          !ffish.variants().split(" ").includes(variant_id)
         ) {
           if (retry_count < MAX_RETRIES) {
             setTimeout(() => {
@@ -7067,7 +7074,7 @@ const App = () => {
           }
           return;
         }
-        selectVariant(is960 ? variant.replace(/960$/, "") : variant, is960);
+        selectVariant(variant_id, is960);
         setTimeout(() => {
           setPgnString.dispatchEvent(
             new CustomEvent("setpos", { detail: set_pgn_string }),
@@ -10111,14 +10118,20 @@ const App = () => {
               {
                 hidden: true,
                 onclick: () => {
+                  const start_time = Date.now();
                   loadSavedSettings();
                   updateVariantTypeDropdown();
                   if (stockfish_state == "READY" && allvariants.length > 0) {
-                    if (sessionStorage.getItem("IsFromSharedGame") == "1") {
-                      loadSharedGameURL();
-                    } else {
-                      applyUrlState();
-                    }
+                    loadMyVariantsIntoEngine(() => {
+                      console.log(
+                        `Load my variants took ${Date.now() - start_time}ms.`,
+                      );
+                      if (sessionStorage.getItem("IsFromSharedGame") == "1") {
+                        loadSharedGameURL();
+                      } else {
+                        applyUrlState();
+                      }
+                    });
                   }
                 },
               },
@@ -16900,12 +16913,8 @@ new Module().then((loadedModule) => {
   check_page_readiness();
   console.log("ffish.js initialized!");
   window.ffishlib = loadedModule; //Used in dev tools for debugging purposes and transfer to <script>
-  // Variants saved in the variant editor. The UI loads them into the engine.
-  const savedvariants = myvariants.loadLibrary();
-  if (savedvariants.length > 0) {
-    ffish.loadVariantConfig(myvariants.libraryText(savedvariants));
-  }
-  initBoard(dropdownVariant.value);
+  myvariants.loadLibrary();
+  initBoard("");
   sound_manager.SetVolume(parseFloat(rangeVolume.value));
   LoadPositionVariant("server", null);
   ffishnotationobjects = [
@@ -16924,16 +16933,8 @@ new Module().then((loadedModule) => {
   let last_evaluation = "";
 
   variantsIni.onchange = function (e) {
-    const selected = e.currentTarget.files[0];
     resetTimer();
     recordedmultipv = 1;
-    if (selected instanceof File) {
-      selected.text().then((ini) => {
-        console.log(ini);
-        ffish.loadVariantConfig(ini);
-        variants_ini_handler.Append(ini);
-      });
-    }
   };
 
   dropdownVariant.onchange = function () {

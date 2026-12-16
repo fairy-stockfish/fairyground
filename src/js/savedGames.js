@@ -1492,6 +1492,7 @@ export function ShowPGNOrEPDFileUI(GameList, FFishJSLibrary, CurrentGame) {
   operationdiv.appendChild(filetext);
   let openfile = document.createElement("input");
   openfile.type = "file";
+  openfile.accept = ".pgn,.epd";
   openfile.onchange = (event) => {
     const selected = event.currentTarget.files[0];
     if (selected) {
