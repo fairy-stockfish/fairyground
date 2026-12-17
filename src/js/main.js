@@ -17,6 +17,7 @@ import * as autoanalysis from "./automaticAnalysis.js";
 import * as customtheme from "./customTheme.js";
 import * as soundthemes from "./soundThemes.js";
 import * as variantinihandler from "./variantIniHandler.js";
+import * as symboleditor from "./symbolEditor.js";
 import * as lzmalib from "./lzma_d.js";
 import * as fge from "./binaryEngine.js";
 import * as fgs from "./savedGames.js";
@@ -280,6 +281,7 @@ let chessground_mini = null;
 const PgnDivThrottleDurationMs = 100;
 let PgnDivThrottleStartTime = 0;
 let PgnDivCalledDuringThrottle = false;
+let PgnDivDisableAutoScrollOnPositionChange = false;
 var i = 0;
 const WHITE = true;
 const BLACK = false;
@@ -765,8 +767,8 @@ class GameTree {
     this.AddHistory();
   }
 
-  SetSymbolsOfCurrentMove(MoveSymbols) {
-    if (!(MoveSymbols instanceof Array)) {
+  SetSymbolsOfCurrentMove(MoveSymbolIndices) {
+    if (!(MoveSymbolIndices instanceof Array)) {
       throw TypeError();
     }
     if (this.CurrentMove == this.MoveTree.RootNode) {
@@ -776,9 +778,9 @@ class GameTree {
     let i = 0;
     let index = 0;
     this.UpdateHistory();
-    for (i = 0; i < MoveSymbols.length; i++) {
-      index = moveutil.NumericAnnotationGlyphs.indexOf(MoveSymbols[i]);
-      if (index > 0) {
+    for (i = 0; i < MoveSymbolIndices.length; i++) {
+      index = MoveSymbolIndices[i];
+      if (index >= 0 && index < moveutil.NumericAnnotationGlyphs.length) {
         result.push(`$${index}`);
       }
     }
@@ -1150,6 +1152,7 @@ class GameTree {
     let movemarkers = "";
     let hidesubsequentmovelevel = 0;
     let glyph = 0;
+    let glyph_texts = [];
     let displaytextbefore = "";
     let displaytextafter = "";
     let lastmainlinemove = this.MoveTree.RootNode;
@@ -1183,6 +1186,7 @@ class GameTree {
             .getPropertyValue("--square-aspect-ratio"),
         ) || 1
       : 1;
+    const use_half_move_numbers = Mode.includes("half");
 
     const VNODE_TITLE = 0;
     const VNODE_SPLITTER_START = 1;
@@ -1231,6 +1235,7 @@ class GameTree {
             _info_struct_pointer.moves !=
             textMoves.value.trim().replace(SpaceReplacer, " ")
           ) {
+            PgnDivDisableAutoScrollOnPositionChange = true;
             textMoves.value = _info_struct_pointer.moves;
             buttonSetFen.click();
           }
@@ -1298,10 +1303,17 @@ class GameTree {
         }
         if (
           i == 1 ||
-          (i > 1 && (tokens[i - 1].IsSplitter || displaytextafter)) ||
+          (i > 1 &&
+            (tokens[i - 1].IsSplitter ||
+              displaytextafter ||
+              use_half_move_numbers)) ||
           displaytextbefore
         ) {
-          if (tokens[i].Move.MoverRound == 0) {
+          if (use_half_move_numbers) {
+            pgn_container_vnodes.push(
+              m("p.move-number", `${tokens[i].Move.HalfMoveNumber}.`),
+            );
+          } else if (tokens[i].Move.MoverRound == 0) {
             pgn_container_vnodes.push(
               m(
                 "p.move-number",
@@ -1317,11 +1329,16 @@ class GameTree {
             );
           }
           vnode_types.push(VNODE_MOVE_NUMBER);
-        } else if (i > 0 && tokens[i].Move.MoverRound == 0) {
+        } else if (
+          i > 0 &&
+          (use_half_move_numbers || tokens[i].Move.MoverRound == 0)
+        ) {
           pgn_container_vnodes.push(
             m(
               "p.move-number",
-              `${Math.ceil(tokens[i].Move.HalfMoveNumber / 2)}.`,
+              use_half_move_numbers
+                ? `${tokens[i].Move.HalfMoveNumber}.`
+                : `${Math.ceil(tokens[i].Move.HalfMoveNumber / 2)}.`,
             ),
           );
           vnode_types.push(VNODE_MOVE_NUMBER);
@@ -1330,6 +1347,7 @@ class GameTree {
           gameresult = getBoardResult(tmpboard);
         } else {
           move = moveutil.ParseUCIMove(tokens[i].Move.Move);
+          glyph_texts = [];
           info_struct = new_info_struct();
           info_struct.text_content = tmpboard.sanMove(
             tokens[i].Move.Move,
@@ -1337,9 +1355,13 @@ class GameTree {
           );
           for (j = 0; j < tokens[i].Move.Symbol.length; j++) {
             glyph = parseInt(tokens[i].Move.Symbol[j].substring(1));
-            if (moveutil.NumericAnnotationGlyphs[glyph]) {
+            if (glyph >= 0) {
+              glyph_texts.push(
+                `${moveutil.NumericAnnotationGlyphs[glyph] || "�"}: ${moveutil.NumericAnnotationGlyphDescriptions[glyph] ?? ""}`,
+              );
               info_struct.text_content +=
-                (j == 0 ? "" : " ") + moveutil.NumericAnnotationGlyphs[glyph];
+                (j == 0 ? "" : " ") + moveutil.NumericAnnotationGlyphs[glyph] ||
+                "�";
             }
           }
           tmpboard.push(tokens[i].Move.Move);
@@ -1372,6 +1394,7 @@ class GameTree {
                   info_struct_pointer.moves !=
                   textMoves.value.trim().replace(SpaceReplacer, " ")
                 ) {
+                  PgnDivDisableAutoScrollOnPositionChange = true;
                   textMoves.value = info_struct_pointer.moves;
                   buttonSetFen.click();
                 }
@@ -1383,6 +1406,7 @@ class GameTree {
               `p.position-display-label${tokens[i].Node == this.CurrentMove ? ".current-move" : ""}`,
               {
                 onclick: previous_onclick_handler,
+                title: glyph_texts.join("\n\n"),
               },
               info_struct.text_content,
             ),
@@ -1400,10 +1424,12 @@ class GameTree {
             variation_move_info.notepositions.push("TopRight");
             variation_move_vnodes.push(
               m("p.variation-move-option", [
-                m(
-                  "p.move-number",
-                  `${Math.ceil(tokens[i].Move.HalfMoveNumber / 2)}${tokens[i].Move.MoverRound == 0 ? "." : "..."}`,
-                ),
+                use_half_move_numbers
+                  ? m("p.move-number", `${tokens[i].Move.HalfMoveNumber}.`)
+                  : m(
+                      "p.move-number",
+                      `${Math.ceil(tokens[i].Move.HalfMoveNumber / 2)}${tokens[i].Move.MoverRound == 0 ? "." : "..."}`,
+                    ),
                 m(
                   "p.position-display-label.variation-selector",
                   {
@@ -1693,8 +1719,13 @@ class GameTree {
         current_list.push(variation_selector_panel);
       }
       return generate_pgn_div(current_list);
-    } else if (Mode == "tree-grid" || Mode == "grid") {
-      const RECURSE = Mode == "tree-grid";
+    } else if (
+      Mode == "tree-grid" ||
+      Mode == "grid" ||
+      Mode == "grid-bracket"
+    ) {
+      const RECURSE = Mode.startsWith("tree-");
+      const KEEP_BRACKETS = Mode.endsWith("-bracket");
       function generate_move_element(move_element, is_final_move = false) {
         if (move_element.first_move_elements.length == 0) {
           move_element.first_move_elements = "...";
@@ -1729,8 +1760,12 @@ class GameTree {
             current_list.push(generate_move_element(current_move_element));
             current_move_element = new_move_grid();
           }
-          stack.push(current_list);
-          current_list = [];
+          if (KEEP_BRACKETS && level > 0) {
+            current_list.push(pgn_container_vnodes[i]);
+          } else {
+            stack.push(current_list);
+            current_list = [];
+          }
           level++;
         } else if (vnode_types[i] == VNODE_SPLITTER_END) {
           if (RECURSE && current_move_element.move_number) {
@@ -1739,9 +1774,13 @@ class GameTree {
             );
             current_move_element = new_move_grid();
           }
-          previous_list = current_list;
-          current_list = stack.pop();
-          current_list.push(m("div.branch", previous_list));
+          if (KEEP_BRACKETS && level > 1) {
+            current_list.push(pgn_container_vnodes[i]);
+          } else {
+            previous_list = current_list;
+            current_list = stack.pop();
+            current_list.push(m("div.branch", previous_list));
+          }
           level--;
         } else {
           if (RECURSE || level == 0) {
@@ -1784,8 +1823,13 @@ class GameTree {
         current_list.push(variation_selector_panel);
       }
       return generate_pgn_div(current_list);
-    } else if (Mode == "tree-grid-half" || Mode == "grid-half") {
-      const RECURSE = Mode == "tree-grid-half";
+    } else if (
+      Mode == "tree-grid-half" ||
+      Mode == "grid-half" ||
+      Mode == "grid-half-bracket"
+    ) {
+      const RECURSE = Mode.startsWith("tree-");
+      const KEEP_BRACKETS = Mode.endsWith("-bracket");
       function generate_move_element(move_element) {
         return m("div.move-grid", [
           move_element.move_number,
@@ -1804,61 +1848,53 @@ class GameTree {
       let current_move_element = new_move_grid();
       let current_move_inline_elements = [];
       let previous_list;
-      let current_half_move_number = this.MoveTree.InitialHalfMoveNumber;
-      let half_move_number_stack = [];
       for (i = 0; i < pgn_container_vnodes.length; i++) {
         if (vnode_types[i] == VNODE_TITLE) {
           current_list.push(pgn_container_vnodes[i]);
-        } else if (vnode_types[i] == VNODE_MOVE_NUMBER) {
-          continue;
         } else if (vnode_types[i] == VNODE_SPLITTER_START) {
-          half_move_number_stack.push(current_half_move_number--);
           if (current_move_element.move_number) {
             current_list.push(generate_move_element(current_move_element));
             current_move_element = new_move_grid();
           }
-          stack.push(current_list);
-          current_list = [];
+          if (KEEP_BRACKETS && level > 0) {
+            current_list.push(pgn_container_vnodes[i]);
+          } else {
+            stack.push(current_list);
+            current_list = [];
+          }
           level++;
         } else if (vnode_types[i] == VNODE_SPLITTER_END) {
-          current_half_move_number = half_move_number_stack.pop();
           if (RECURSE && current_move_element.move_number) {
             current_list.push(
               generate_move_element(current_move_element, true),
             );
             current_move_element = new_move_grid();
           }
-          previous_list = current_list;
-          current_list = stack.pop();
-          current_list.push(m("div.branch", previous_list));
+          if (KEEP_BRACKETS && level > 1) {
+            current_list.push(pgn_container_vnodes[i]);
+          } else {
+            previous_list = current_list;
+            current_list = stack.pop();
+            current_list.push(m("div.branch", previous_list));
+          }
           level--;
         } else {
           if (RECURSE || level == 0) {
-            if (vnode_types[i] == VNODE_FIRST_MOVE) {
+            if (vnode_types[i] == VNODE_MOVE_NUMBER) {
               if (current_move_element.move_number) {
                 current_list.push(generate_move_element(current_move_element));
                 current_move_element = new_move_grid();
               }
+              current_move_element.move_number = pgn_container_vnodes[i];
+            } else if (vnode_types[i] == VNODE_FIRST_MOVE) {
               current_move_inline_elements =
                 current_move_element.half_move_elements;
-              current_move_element.move_number = m(
-                "p.move-number",
-                `${current_half_move_number++}.`,
-              );
               current_move_element.half_move_elements.push(
                 pgn_container_vnodes[i],
               );
             } else if (vnode_types[i] == VNODE_SECOND_MOVE) {
-              if (current_move_element.move_number) {
-                current_list.push(generate_move_element(current_move_element));
-                current_move_element = new_move_grid();
-              }
               current_move_inline_elements =
                 current_move_element.half_move_elements;
-              current_move_element.move_number = m(
-                "p.move-number",
-                `${current_half_move_number++}.`,
-              );
               current_move_element.half_move_elements.push(
                 pgn_container_vnodes[i],
               );
@@ -1872,14 +1908,6 @@ class GameTree {
               current_list.push(m("div.grid-block", [pgn_container_vnodes[i]]));
             }
           } else {
-            if (
-              vnode_types[i] == VNODE_FIRST_MOVE ||
-              vnode_types[i] == VNODE_SECOND_MOVE
-            ) {
-              current_list.push(
-                m("p.move-number", `${current_half_move_number++}.`),
-              );
-            }
             current_list.push(pgn_container_vnodes[i]);
           }
         }
@@ -3625,6 +3653,7 @@ function updateBoardSize(force) {
       }
     });
   }
+  setTimeout(updateChessgroundSymbols, 10);
 }
 
 function updateInfoDivWidth() {
@@ -3933,6 +3962,8 @@ const App = () => {
   let mover_color_scheme = "chess";
 
   let show_evaluation_history_graph = false;
+
+  let show_symbols_list = false;
 
   let pgn_show_headers = false;
   let pgn_show_symbols = true;
@@ -12845,25 +12876,43 @@ const App = () => {
                     {
                       value: "grid",
                       title:
-                        "Main line moves are put into grid layout, while variations moves are still flat. Lichess.org style.",
+                        "Main line moves are put into grid layout, while variations moves are put into identation blocks with brackets removed.",
                     },
                     "Grid",
                   ),
                   m(
                     "option",
                     {
+                      value: "grid-bracket",
+                      title:
+                        "Main line moves are put into grid layout, while variations moves are still flat.",
+                    },
+                    "Grid (Brackets)",
+                  ),
+                  m(
+                    "option",
+                    {
                       value: "grid-half",
                       title:
-                        "Variation moves are put into identation blocks, and brackets are removed. Half move per line, and move numbers are half move numbers. Lishogi.org style.",
+                        "Main line moves are put into grid layout, while variations moves are put into identation blocks with brackets removed. Half move per line, and move numbers are half move numbers.",
                     },
                     "Grid (Half moves)",
                   ),
                   m(
                     "option",
                     {
+                      value: "grid-half-bracket",
+                      title:
+                        "Main line moves are put into grid layout, while variations moves are still flat. Half move per line, and move numbers are half move numbers.",
+                    },
+                    "Grid (Half moves, Brackets)",
+                  ),
+                  m(
+                    "option",
+                    {
                       value: "tree-flat",
                       title:
-                        "Variation moves are put into identation blocks, and brackets are removed. ChessBase.com style.",
+                        "Variation moves are put into identation blocks, and brackets are removed.",
                     },
                     "Flat (Tree)",
                   ),
@@ -13562,7 +13611,7 @@ const App = () => {
         ]),
       ]),
       m("div#imagegenerator.hidden.popup", [
-        m("p#imagegeneratortitle.title", "Board Image Generator"),
+        m("p.title", "Board Image Generator"),
         m("div#filetypeselection", [
           m("p", "File type:"),
           m(
@@ -13713,7 +13762,7 @@ const App = () => {
         m("p#imagegenerationprogress", "Ready."),
       ]),
       m("div#pgnheader.hidden.popup", [
-        m("p#pgnheadertitle.title", "PGN Headers"),
+        m("p.title", "PGN Headers"),
         m("div#pgneventinput", [
           m("p", "Event:"),
           m("input[type=text]#pgnevent"),
@@ -13778,78 +13827,102 @@ const App = () => {
         m("button#terminationset.sm.primary", { type: "button" }, "Set"),
       ]),
       m("div#pgnsymbols.hidden.popup", [
-        m("p#pgnsymbolstitle.title", "Symbols"),
-        m("div#movecommentarysymbols", [
-          m("p", "Move commentary symbols:"),
-          m("select#movecommentarysymbolsselect", [
-            m("option", { value: "" }, "(Not set)"),
-            m("option", { value: "!" }, "[!] - Good move"),
-            m("option", { value: "?" }, "[?] - Bad move (Mistake)"),
-            m("option", { value: "!!" }, "[!!] - Brilliant move"),
-            m("option", { value: "??" }, "[??] - Disastrous move (Blunder)"),
-            m("option", { value: "!?" }, "[!?] - Interesting move"),
-            m("option", { value: "?!" }, "[?!] - Dubious move (Inaccuracy)"),
-            m("option", { value: "□" }, "[□] - Forced move"),
-            m("option", { value: "⨀" }, "[⨀] - Zugzwang"),
+        m("p.title", "Symbols"),
+        m("label.toggle", [
+          m("input[type=checkbox]#pgnsymbol-showlist", {
+            onclick: () => {
+              show_symbols_list = !show_symbols_list;
+            },
+            checked: show_symbols_list,
+          }),
+          m("span", "Show complete symbol list"),
+        ]),
+        m("div.popup-items", { hidden: show_symbols_list }, [
+          m("div#movecommentarysymbols", [
+            m("p", "Move commentary symbols:"),
+            m("select#movecommentarysymbolsselect", [
+              m("option", { value: "" }, "(Not set)"),
+              m("option", { value: "!" }, "[!] - Good move"),
+              m("option", { value: "?" }, "[?] - Bad move (Mistake)"),
+              m("option", { value: "!!" }, "[!!] - Brilliant move"),
+              m("option", { value: "??" }, "[??] - Disastrous move (Blunder)"),
+              m("option", { value: "!?" }, "[!?] - Interesting move"),
+              m("option", { value: "?!" }, "[?!] - Dubious move (Inaccuracy)"),
+              m("option", { value: "□" }, "[□] - Forced move"),
+              m("option", { value: "⨀" }, "[⨀] - Zugzwang"),
+            ]),
+          ]),
+          m("div#positioncommentarysymbols", [
+            m("p", "Position commentary symbols:"),
+            m("select#positioncommentarysymbolsselect", [
+              m("option", { value: "" }, "(Not set)"),
+              m("option", { value: "=" }, "[=] - This position is equal"),
+              m("option", { value: "∞" }, "[∞] - This position is unclear"),
+              m(
+                "option",
+                { value: "⩲" },
+                "[⩲] - First mover is slightly better",
+              ),
+              m(
+                "option",
+                { value: "⩱" },
+                "[⩱] - Second mover is slightly better",
+              ),
+              m(
+                "option",
+                { value: "±" },
+                "[±] - First mover is clearly better",
+              ),
+              m(
+                "option",
+                { value: "∓" },
+                "[∓] - Second mover is clearly better",
+              ),
+              m("option", { value: "+-" }, "[+-] - First mover is winning"),
+              m("option", { value: "-+" }, "[-+] - Second mover is winning"),
+            ]),
+          ]),
+          m("p", "Status commentary symbols:"),
+          m("div#statuscommentarysymbols", [
+            m("label.toggle", [
+              m("input[type=checkbox]#spaceadvantagesymbol.box"),
+              m("span", "[○] - Space advantage"),
+            ]),
+            m("label.toggle", [
+              m("input[type=checkbox]#developmentsymbol.box"),
+              m("span", "[↑↑] - Development lead"),
+            ]),
+            m("label.toggle", [
+              m("input[type=checkbox]#initiativesymbol.box"),
+              m("span", "[↑] - With initiative"),
+            ]),
+            m("label.toggle", [
+              m("input[type=checkbox]#attacksymbol.box"),
+              m("span", "[→] - With an attack"),
+            ]),
+            m("label.toggle", [
+              m("input[type=checkbox]#withcompensationsymbol.box"),
+              m("span", "[=∞] - With compensation for material deficit"),
+            ]),
+            m("label.toggle", [
+              m("input[type=checkbox]#counterplaysymbol.box"),
+              m("span", "[⇆] - Counterplay"),
+            ]),
+            m("label.toggle", [
+              m("input[type=checkbox]#timetroublesymbol.box"),
+              m("span", "[⨁] - Time trouble"),
+            ]),
+            m("label.toggle", [
+              m("input[type=checkbox]#withtheideasymbol.box"),
+              m("span", "[∆] - With the idea"),
+            ]),
+            m("label.toggle", [
+              m("input[type=checkbox]#noveltysymbol.box"),
+              m("span", "[N] - Novelty"),
+            ]),
           ]),
         ]),
-        m("div#positioncommentarysymbols", [
-          m("p", "Position commentary symbols:"),
-          m("select#positioncommentarysymbolsselect", [
-            m("option", { value: "" }, "(Not set)"),
-            m("option", { value: "=" }, "[=] - This position is equal"),
-            m("option", { value: "∞" }, "[∞] - This position is unclear"),
-            m("option", { value: "⩲" }, "[⩲] - First mover is slightly better"),
-            m(
-              "option",
-              { value: "⩱" },
-              "[⩱] - Second mover is slightly better",
-            ),
-            m("option", { value: "±" }, "[±] - First mover is clearly better"),
-            m("option", { value: "∓" }, "[∓] - Second mover is clearly better"),
-            m("option", { value: "+-" }, "[+-] - First mover is winning"),
-            m("option", { value: "-+" }, "[-+] - Second mover is winning"),
-          ]),
-        ]),
-        m("p", "Status commentary symbols:"),
-        m("div#statuscommentarysymbols", [
-          m("label.toggle", [
-            m("input[type=checkbox]#spaceadvantagesymbol.box"),
-            m("span", "[○] - Space advantage"),
-          ]),
-          m("label.toggle", [
-            m("input[type=checkbox]#developmentsymbol.box"),
-            m("span", "[↑↑] - Development lead"),
-          ]),
-          m("label.toggle", [
-            m("input[type=checkbox]#initiativesymbol.box"),
-            m("span", "[↑] - With initiative"),
-          ]),
-          m("label.toggle", [
-            m("input[type=checkbox]#attacksymbol.box"),
-            m("span", "[→] - With an attack"),
-          ]),
-          m("label.toggle", [
-            m("input[type=checkbox]#withcompensationsymbol.box"),
-            m("span", "[=∞] - With compensation for material deficit"),
-          ]),
-          m("label.toggle", [
-            m("input[type=checkbox]#counterplaysymbol.box"),
-            m("span", "[⇆] - Counterplay"),
-          ]),
-          m("label.toggle", [
-            m("input[type=checkbox]#timetroublesymbol.box"),
-            m("span", "[⨁] - Time trouble"),
-          ]),
-          m("label.toggle", [
-            m("input[type=checkbox]#withtheideasymbol.box"),
-            m("span", "[∆] - With the idea"),
-          ]),
-          m("label.toggle", [
-            m("input[type=checkbox]#noveltysymbol.box"),
-            m("span", "[N] - Novelty"),
-          ]),
-        ]),
+        m("div#pgnsymbol-list", { hidden: !show_symbols_list }),
         m("div#pgnsymbolscontrol.control-buttons", [
           m("button#pgnsymbolscancel.ghost", { type: "button" }, "Cancel"),
           m("button#pgnsymbolssave.primary", { type: "button" }, "Save"),
@@ -14170,6 +14243,8 @@ const buttonPGNHeaderCancel = document.getElementById("pgnheadercancel");
 const terminationSettings = document.getElementById("terminationsettings");
 const terminationSet = document.getElementById("terminationset");
 const pgnSymbols = document.getElementById("pgnsymbols");
+const divPgnSymbolList = document.getElementById("pgnsymbol-list");
+const checkboxPgnSymbolShowList = document.getElementById("pgnsymbol-showlist");
 const dropdownMoveCommentarySymbols = document.getElementById(
   "movecommentarysymbolsselect",
 );
@@ -14606,6 +14681,7 @@ let custom_themes = new customtheme.CustomThemeApp(
   divCustomThemeTable,
   themedetector,
 );
+let symbol_editor = new symboleditor.SymbolEditorApp(divPgnSymbolList);
 let current_theme = new customtheme.CustomTheme(themedetector);
 let sound_manager = new soundthemes.SoundThemeManager();
 sound_manager.Load(() => {
@@ -17050,6 +17126,7 @@ new Module().then((loadedModule) => {
     if (!buttonMoveTreeClearComments.disabled) {
       gametree.ClearComments();
       updatePGNDivision();
+      updateChessgroundSymbols();
     }
   };
 
@@ -17300,6 +17377,7 @@ new Module().then((loadedModule) => {
           }
         }
       }
+      symbol_editor.SetSymbols(gametree.CurrentMove.Move.Symbol);
       pgnSymbols.classList.remove("hidden");
     }
   };
@@ -17383,6 +17461,7 @@ new Module().then((loadedModule) => {
     if (!buttonMoveTreeUncomment.disabled) {
       gametree.UncommentCurrentMove();
       updatePGNDivision();
+      updateChessgroundSymbols();
     }
   };
 
@@ -18500,48 +18579,62 @@ new Module().then((loadedModule) => {
     pgnHeader.classList.add("hidden");
   };
 
+  // checkboxPgnSymbolShowList.onchange = function () {
+  //   1
+  // };
+
   buttonPgnSymbolsSave.onclick = function () {
     let result = [];
-    if (dropdownMoveCommentarySymbols.selectedIndex > 0) {
-      result.push(
-        dropdownMoveCommentarySymbols[
-          dropdownMoveCommentarySymbols.selectedIndex
-        ].value,
-      );
-    }
-    if (dropdownPositionCommentarySymbols.selectedIndex > 0) {
-      result.push(
-        dropdownPositionCommentarySymbols[
-          dropdownPositionCommentarySymbols.selectedIndex
-        ].value,
-      );
-    }
-    if (checkboxSpaceAdvantageSymbol.checked) {
-      result.push("○");
-    }
-    if (checkboxDevelopmentSymbol.checked) {
-      result.push("↑↑");
-    }
-    if (checkboxInitiativeSymbol.checked) {
-      result.push("↑");
-    }
-    if (checkboxAttackSymbol.checked) {
-      result.push("→");
-    }
-    if (checkboxWithCompensationSymbol.checked) {
-      result.push("=∞");
-    }
-    if (checkboxCounterplaySymbol.checked) {
-      result.push("⇆");
-    }
-    if (checkboxTimeTroubleSymbol.checked) {
-      result.push("⨁");
-    }
-    if (checkboxWithTheIdeaSymbol.checked) {
-      result.push("∆");
-    }
-    if (checkboxNoveltySymbol.checked) {
-      result.push("N");
+    if (checkboxPgnSymbolShowList.checked) {
+      result = symbol_editor.GetSymbols();
+    } else {
+      const mover_round = gametree.CurrentMove.Move.MoverRound;
+      const glyphs = moveutil.NumericAnnotationGlyphs;
+      if (dropdownMoveCommentarySymbols.selectedIndex > 0) {
+        result.push(
+          glyphs.indexOf(
+            dropdownMoveCommentarySymbols[
+              dropdownMoveCommentarySymbols.selectedIndex
+            ].value,
+          ),
+        );
+      }
+      if (dropdownPositionCommentarySymbols.selectedIndex > 0) {
+        result.push(
+          glyphs.indexOf(
+            dropdownPositionCommentarySymbols[
+              dropdownPositionCommentarySymbols.selectedIndex
+            ].value,
+          ),
+        );
+      }
+      if (checkboxSpaceAdvantageSymbol.checked) {
+        result.push(mover_round ? 27 : 26);
+      }
+      if (checkboxDevelopmentSymbol.checked) {
+        result.push(mover_round ? 33 : 32);
+      }
+      if (checkboxInitiativeSymbol.checked) {
+        result.push(mover_round ? 37 : 36);
+      }
+      if (checkboxAttackSymbol.checked) {
+        result.push(mover_round ? 41 : 40);
+      }
+      if (checkboxWithCompensationSymbol.checked) {
+        result.push(mover_round ? 45 : 44);
+      }
+      if (checkboxCounterplaySymbol.checked) {
+        result.push(mover_round ? 133 : 132);
+      }
+      if (checkboxTimeTroubleSymbol.checked) {
+        result.push(mover_round ? 139 : 138);
+      }
+      if (checkboxWithTheIdeaSymbol.checked) {
+        result.push(140);
+      }
+      if (checkboxNoveltySymbol.checked) {
+        result.push(146);
+      }
     }
     gametree.SetSymbolsOfCurrentMove(result);
     pgnSymbols.classList.add("hidden");
@@ -20250,13 +20343,13 @@ function DrawEvaluationHistoryGraph() {
   evalhistorygraph.Draw();
 }
 
-function updatePGNDivisionTimeoutCheck() {
+function updatePGNDivisionTimeoutCheck(auto_scroll) {
   if (PgnDivCalledDuringThrottle) {
-    updatePGNDivision(true);
+    updatePGNDivision(auto_scroll, true);
   }
 }
 
-function updatePGNDivision(force_update = false, auto_scroll = true) {
+function updatePGNDivision(auto_scroll = false, force_update = false) {
   if (!ffish) {
     return;
   }
@@ -20277,23 +20370,33 @@ function updatePGNDivision(force_update = false, auto_scroll = true) {
         labelPgn.getElementsByClassName("current-move")[0];
       if (current_move_element) {
         current_move_element.scrollIntoView({
+          behavior: "smooth",
           container: "nearest",
-          block: "nearest",
+          block: "center",
           inline: "nearest",
         });
       } else {
-        labelPgn.scrollTo(0, 0);
+        labelPgn.scrollTo({
+          top: 0,
+          left: 0,
+          behavior: "smooth",
+        });
       }
     }
     PgnDivThrottleStartTime = Date.now();
     PgnDivCalledDuringThrottle = false;
-    setTimeout(updatePGNDivisionTimeoutCheck, PgnDivThrottleDurationMs);
+    setTimeout(() => {
+      updatePGNDivisionTimeoutCheck(auto_scroll);
+    }, PgnDivThrottleDurationMs);
   } else {
     PgnDivCalledDuringThrottle = true;
   }
 }
 
 function updateChessgroundSymbols() {
+  if (!board) {
+    return;
+  }
   if (
     checkboxPGNShowSymbols.checked &&
     gametree.CurrentMove != gametree.MoveTree.RootNode
@@ -20344,7 +20447,8 @@ function updateChessground(apply_position) {
       textFen.value,
       textMoves.value,
     );
-    updatePGNDivision();
+    updatePGNDivision(!PgnDivDisableAutoScrollOnPositionChange);
+    PgnDivDisableAutoScrollOnPositionChange = false;
   }
 
   //if (labelPgn) labelPgn.innerText = getPgn(board);

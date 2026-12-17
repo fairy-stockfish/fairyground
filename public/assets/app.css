@@ -3019,7 +3019,16 @@ div.popup.hidden {
   display: none;
 }
 
+div.popup div.popup-items {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: flex-start;
+  flex-wrap: nowrap;
+}
+
 div.popup > div,
+div.popup div.popup-items > div,
 #terminationsettings > div {
   display: flex;
   flex-direction: row;
@@ -3119,6 +3128,72 @@ div.popup textarea {
   right: 0;
   background: #7777;
   z-index: 997;
+}
+
+/* ---------- symbol list ---------- */
+#pgnsymbol-list {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+#pgnsymbol-list .symbol-editor-title {
+  width: 100%;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  overflow: hidden;
+  background-color: var(--surface);
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  min-height: 50px;
+}
+
+#pgnsymbol-list .symbol-editor-title > p {
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#pgnsymbol-list .title-active {
+  width: 10%;
+}
+
+#pgnsymbol-list .title-symbol {
+  width: 10%;
+}
+
+#pgnsymbol-list .title-nag {
+  width: 10%;
+}
+
+#pgnsymbol-list .title-description {
+  width: 70%;
+}
+
+#pgnsymbol-list .glyph-list {
+  display: grid;
+  gap: 5px 0px;
+  grid-template-columns: 1fr 1fr 1fr 7fr;
+  width: 100%;
+}
+
+#pgnsymbol-list .glyph-checkbox,
+#pgnsymbol-list .glyph-symbol,
+#pgnsymbol-list .glyph-number {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#pgnsymbol-list .glyph-description {
+  white-space: pre-wrap;
 }
 
 /* ---------- custom theme table ---------- */
