@@ -80,6 +80,22 @@ node server.js
 
 Enjoy!
 
+### ◎ Clean up
+
+1. Open your console and switch the working directory to this directory (the directory that contains this README). All of the following commands should be executed in this console.
+
+2. Run one of the following commands based on your OS:
+
+```bash
+#Linux/macOS platform
+npm run clean
+
+#Windows platform
+npm run cleanwithcmd
+```
+
+Note: This will not delete `node_modules` directory.
+
 ### ◎ Build with custom Fairy-Stockfish
 
 If you want to use fairyground to test your experimental Fairy-Stockfish build, please follow these steps:

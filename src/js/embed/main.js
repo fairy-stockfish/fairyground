@@ -21,7 +21,7 @@ let variants_ini = "",
   PGN = "",
   notation_index = 1,
   coordinate_index = 0,
-  initial_half_move = -1,
+  current_move = "",
   orientation = 0,
   move_history_style = 0;
 let show_title = true,
@@ -42,7 +42,7 @@ function AfterInitialization() {
     notation_index,
     coordinate_index,
     orientation,
-    initial_half_move,
+    current_move,
   );
   config.MoveHistoryStyle = move_history_style;
   config.ShowTitle = show_title;
@@ -129,10 +129,7 @@ function main() {
       }
     }
     if (ply_raw) {
-      initial_half_move = parseInt(ply_raw);
-      if (isNaN(initial_half_move)) {
-        throw Error();
-      }
+      current_move = ply_raw;
     }
     if (orientation_raw) {
       orientation = parseInt(orientation_raw);

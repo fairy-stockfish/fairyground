@@ -565,6 +565,24 @@ class GameTree {
     return moves.join(" ");
   }
 
+  GetPathOfMove(MoveNode) {
+    if (!(MoveNode instanceof moveutil.MoveTreeNode)) {
+      throw TypeError();
+    }
+    let pointer = MoveNode;
+    let pointer_prev = MoveNode.PreviousNode;
+    let path = [];
+    while (pointer_prev instanceof moveutil.MoveTreeNode) {
+      if (pointer == null) {
+        return null;
+      }
+      path.push(pointer_prev.NextNodes.indexOf(pointer));
+      pointer = pointer_prev;
+      pointer_prev = pointer_prev.PreviousNode;
+    }
+    return path.reverse();
+  }
+
   ClearMoves() {
     this.UpdateHistory();
     this.MoveTree.RootNode.NextNodes = [];
@@ -6961,7 +6979,7 @@ const App = () => {
     const notation = dropdownNotationSystem.selectedIndex;
     const coordinate = dropdownBoardCoordinate.selectedIndex;
     const move_list_style = dropdownPGNStyle.value;
-    const current_move_index = inputHalfMoveNumber.value;
+    const current_move = gametree.GetPathOfMove(gametree.CurrentMove) ?? [];
     bc.onmessage = (event) => {
       const { type, data } = event.data;
       if (type == "GET_SHARE_INFO") {
@@ -6975,7 +6993,7 @@ const App = () => {
             notation: notation,
             coordinate: coordinate,
             move_list_style: move_list_style,
-            current_move_index: current_move_index,
+            current_move: current_move,
           },
         });
         bc.close();

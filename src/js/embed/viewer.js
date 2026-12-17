@@ -48,6 +48,31 @@ function SymbolDescription(MoveSymbol) {
   }
 }
 
+function DecompressCurrentMove(CurrentMove) {
+  if (typeof CurrentMove != "string") {
+    throw TypeError();
+  }
+  const indices = CurrentMove.split("-");
+  let i = 0,
+    j = 0;
+  let num = 0;
+  let result = [];
+  for (i = 0; i < indices.length; i++) {
+    if (indices[i].startsWith("*")) {
+      num = parseInt(indices[i].slice(1));
+      for (j = 0; j < num; j++) {
+        result.push(0);
+      }
+    } else {
+      num = parseInt(indices[i]);
+      if (num >= 0) {
+        result.push(num);
+      }
+    }
+  }
+  return result;
+}
+
 class GameStateInformation {
   constructor(FFishBoardObject) {
     if (FFishBoardObject == null) {
@@ -180,7 +205,7 @@ export class ViewerWidget {
     this.MoveListFirstElement = null;
     this.NextVariationMove = null;
     this.PreviousVariationMove = null;
-    this.GoToHalfMove = null;
+    this.GoToMove = null;
   }
 
   destructor() {}
@@ -778,17 +803,24 @@ export class ViewerWidget {
         }
       }
     };
-    this.GoToHalfMove = (halfmovenumber = -1) => {
-      if (halfmovenumber < 0) {
+    this.GoToMove = (move_list) => {
+      if (move_list == null) {
         while (this.CurrentMove.NextNodes[0]) {
           this.CurrentMove = this.CurrentMove.NextNodes[0];
         }
-      } else {
+      } else if (typeof move_list == "string") {
+        const moves = DecompressCurrentMove(move_list);
         let i = 0;
+        let next_index = 0;
         let pointer = this.MoveTree.RootNode;
-        for (i = 0; i < halfmovenumber; i++) {
-          if (pointer.NextNodes[0]) {
-            pointer = pointer.NextNodes[0];
+        for (i = 0; i < moves.length; i++) {
+          if (pointer.NextNodes.length > 0) {
+            next_index = moves[i];
+            if (next_index >= 0 && next_index < pointer.NextNodes.length) {
+              pointer = pointer.NextNodes[next_index];
+            } else {
+              break;
+            }
           } else {
             break;
           }

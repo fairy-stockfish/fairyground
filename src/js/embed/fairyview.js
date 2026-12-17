@@ -15,7 +15,7 @@ export class FairyViewConfig {
     MoveNotation,
     CoordinateNotation,
     Orientation,
-    InitialHalfMove,
+    CurrentMove,
   ) {
     if (
       typeof VariantsIni != "string" ||
@@ -23,7 +23,7 @@ export class FairyViewConfig {
       typeof MoveNotation != "number" ||
       typeof CoordinateNotation != "number" ||
       typeof Orientation != "number" ||
-      typeof InitialHalfMove != "number"
+      typeof CurrentMove != "string"
     ) {
       throw TypeError();
     }
@@ -31,7 +31,7 @@ export class FairyViewConfig {
     this.PGN = PGN;
     this.Notation = MoveNotation;
     this.Coordinate = CoordinateNotation;
-    this.InitialHalfMove = InitialHalfMove;
+    this.CurrentMove = CurrentMove;
     this.Orientation = Orientation == 0 ? "white" : "black";
     this.ShowTitle = true;
     this.ShowGameInformation = true;
@@ -297,7 +297,7 @@ export class FairyView {
     }
     setTimeout(() => {
       this.ChessgroundWidget.SetOrientation(Config.Orientation);
-      this.ViewerWidget.GoToHalfMove(Config.InitialHalfMove);
+      this.ViewerWidget.GoToMove(Config.CurrentMove);
     }, 50);
     // this.TitleWidget.SetSaveImageCallback(()=>{
     //     let themes=this.ChessgroundThemeDetector.GetThemes();

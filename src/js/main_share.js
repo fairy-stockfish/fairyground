@@ -27,7 +27,7 @@ function GoToErrorPage(Title, Description) {
   );
 }
 
-const copyText = async (val) => {
+async function copyText(val) {
   if (navigator.clipboard && navigator.permissions) {
     await navigator.clipboard.writeText(val);
   } else {
@@ -44,7 +44,35 @@ const copyText = async (val) => {
     document.execCommand("copy");
     document.body.removeChild(textArea);
   }
-};
+}
+
+function CompressCurrentMove(current_moves) {
+  if (!(current_moves instanceof Array)) {
+    throw TypeError();
+  }
+  let i;
+  let sum = 0;
+  let result = [];
+  for (i = 0; i < current_moves.length; i++) {
+    if (current_moves[i] == 0) {
+      sum++;
+    } else {
+      if (sum > 1) {
+        result.push(`*${sum}`);
+      } else if (sum == 1) {
+        result.push("0");
+      }
+      sum = 0;
+      result.push(`${current_moves[i]}`);
+    }
+  }
+  if (sum > 1) {
+    result.push(`*${sum}`);
+  } else if (sum == 1) {
+    result.push("0");
+  }
+  return result.join("-");
+}
 
 var theme = null;
 try {
@@ -80,7 +108,7 @@ if (window.location.hash == "") {
       const notation = data.notation;
       const coordinate = data.coordinate;
       const move_list_style = data.move_list_style;
-      const current_move_index = data.current_move_index;
+      const current_move = data.current_move;
 
       console.log(style);
       console.log(pgn);
@@ -202,7 +230,7 @@ if (window.location.hash == "") {
         fairyview_search.append("ini", encoded_ini);
       }
       fairyview_search.append("ort", `${orientation == "white" ? 0 : 1}`);
-      fairyview_search.append("ply", `${current_move_index}`);
+      fairyview_search.append("ply", CompressCurrentMove(current_move));
       fairyview_search.append(
         "not",
         `${notation > 0 && notation <= 10 ? notation - 1 : 1}`,
