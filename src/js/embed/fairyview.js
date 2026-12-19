@@ -44,6 +44,7 @@ export class FairyViewConfig {
     this.MoveHistoryStyle = 0;
     this.UseCustomGraphics = false;
     this.AnalysisBoardURL = "";
+    this.LogoURL = "";
   }
 
   destructor() {}
@@ -131,7 +132,10 @@ export class FairyView {
     // this.Wrapper.appendChild(this.ChessgroundThemeDetectorContainer);
     ContainerDivision.appendChild(this.Wrapper);
 
-    this.TitleWidget = new titlewidget.TitleWidget(this.TitleContainer, "");
+    this.TitleWidget = new titlewidget.TitleWidget(
+      this.TitleContainer,
+      Config.LogoURL,
+    );
     this.GameInformationWidget = new gameinfowidget.GameInformationWidget(
       this.GameInformationContainer,
     );

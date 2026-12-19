@@ -1,4 +1,5 @@
 import * as lzmalib from "./lzma_c.js";
+import * as mapfile from "./mapFile.js";
 
 const MAX_URL_LENGTH = 2097152;
 const MAX_URL_LENGTH_INPUT = 512000;
@@ -74,13 +75,234 @@ function CompressCurrentMove(current_moves) {
   return result.join("-");
 }
 
+function DownloadFile(content, fileName, mimeType) {
+  const blob = new Blob([content], { type: mimeType });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
+
+function getFileFromServer(url, doneCallback, errorCallback) {
+  if (
+    typeof url != "string" ||
+    typeof doneCallback != "function" ||
+    (typeof errorCallback != "function" && errorCallback != undefined)
+  ) {
+    throw TypeError(
+      "getFileFromServer(url:string, doneCallback:function(string), errorCallback:function(Error) | undefined)",
+    );
+  }
+  fetch(url)
+    .then((response) => {
+      if (!response.ok) {
+        throw new Error(
+          `Network response error: Code ${response.status} (${response.statusText})`,
+        );
+      }
+      return response.text();
+    })
+    .then((content) => {
+      doneCallback(content);
+    })
+    .catch((error) => {
+      console.error(`There has been a problem when fetching "${url}":`, error);
+      if (typeof errorCallback == "function") {
+        errorCallback(error);
+      }
+    });
+}
+
+function GenerateCSSForceDataURL(CSSTokens, OnFinishedCallback) {
+  if (typeof CSSTokens != "string" || typeof OnFinishedCallback != "function") {
+    throw TypeError();
+  }
+  async function to_data_url(url) {
+    try {
+      const res = await fetch(url);
+      const blob = await res.blob();
+      return `data:${blob.type || "unknown"};base64,${btoa(mapfile.Uint8ArrayToString(new Uint8Array(await blob.arrayBuffer())))}`;
+    } catch (e) {
+      console.warn(`Warning: Failed to fetch: ${url}\n${e}`);
+      return null;
+    }
+  }
+  const style = CSSTokens.split("\x01");
+  const total_count = style.length;
+  let finished_count = 0;
+  let css = [];
+  let i = 0;
+  let item;
+  function check() {
+    finished_count++;
+    if (finished_count >= total_count) {
+      OnFinishedCallback(css.join(""));
+    }
+  }
+  for (i = 0; i < style.length; i++) {
+    item = style[i].split("\x02");
+    if (item[0]) {
+      let query_selector = item[0];
+      to_data_url(item[1]).then((data_url) => {
+        if (data_url) {
+          css.push(`${query_selector}{background-image:url("${data_url}")}`);
+        }
+        check();
+      });
+    } else {
+      css.push(item[1]);
+      check();
+    }
+  }
+}
+
+function GeneratePortableHTML(
+  BroadcastData,
+  AnalysisBoardURL,
+  CSSText,
+  OnFinishedCallback,
+) {
+  if (
+    typeof BroadcastData != "object" ||
+    typeof AnalysisBoardURL != "string" ||
+    typeof CSSText != "string" ||
+    typeof OnFinishedCallback != "function"
+  ) {
+    throw TypeError();
+  }
+  function to_literal(object) {
+    if (typeof object == "string") {
+      return `\`${object.replace(/\\/g, "\\\\").replace(/`/g, "\\`").replace(/\$/g, "\\$")}\``;
+    } else if (
+      typeof object == "number" ||
+      typeof object == "boolean" ||
+      object == null
+    ) {
+      return `${object}`;
+    } else if (typeof object == "object") {
+      return JSON.stringify(object);
+    } else {
+      throw TypeError();
+    }
+  }
+  const css = to_literal(CSSText);
+  const pgn = to_literal(BroadcastData.pgn);
+  const ini = to_literal(BroadcastData.ini);
+  const orientation = to_literal(BroadcastData.orientation == "white" ? 0 : 1);
+  const coordinate = to_literal(BroadcastData.coordinate);
+  const move_list_style = to_literal(
+    BroadcastData.move_list_style.includes("half") ? 1 : 0,
+  );
+  const current_move = to_literal(
+    CompressCurrentMove(BroadcastData.current_move),
+  );
+  const stringified_tree = to_literal(BroadcastData.stringified_tree);
+  const analysis_url = to_literal(AnalysisBoardURL);
+  function generate(html_text, js_text) {
+    // On some browsers, String.replace is having problems with some special patterns for unknown reason.
+    // We use our own implementation instead.
+    function replace(text, text_to_find, replace_text) {
+      if (
+        typeof text != "string" ||
+        typeof text_to_find != "string" ||
+        typeof replace_text != "string"
+      ) {
+        throw TypeError();
+      }
+      const replace_index_start = text.indexOf(text_to_find);
+      if (replace_index_start < 0) {
+        return text;
+      }
+      const before = text.slice(0, replace_index_start);
+      const after = text.slice(replace_index_start + text_to_find.length);
+      return `${before}${replace_text}${after}`;
+    }
+    if (typeof html_text == "string" && typeof js_text == "string") {
+      if (!html_text || !js_text) {
+        return;
+      }
+      let js = js_text;
+      js = replace(
+        js,
+        "MACRO_EXPANDS_TO_STRINGIFIED_MOVETREE",
+        stringified_tree,
+      );
+      js = replace(js, "MACRO_EXPANDS_TO_PGN", pgn);
+      js = replace(js, "MACRO_EXPANDS_TO_INI", ini);
+      js = replace(js, "MACRO_EXPANDS_TO_CSS", css);
+      js = replace(js, "MACRO_EXPANDS_TO_ANALYSIS_URL", analysis_url);
+      js = replace(js, "MACRO_EXPANDS_TO_COORDINATE_INDEX", coordinate);
+      js = replace(js, "MACRO_EXPANDS_TO_CURRENT_MOVE", current_move);
+      js = replace(js, "MACRO_EXPANDS_TO_ORIENTATION", orientation);
+      js = replace(js, "MACRO_EXPANDS_TO_MOVE_HISTORY_STYLE", move_list_style);
+      let html = replace(html_text, "MACRO_EXPANDS_TO_BUNDLE_PORTABLE_JS", js);
+      OnFinishedCallback(html);
+    } else {
+      OnFinishedCallback(null);
+    }
+  }
+  let html_text = "";
+  let js_text = "";
+  let finished_count = 0;
+  getFileFromServer(
+    "./portable.html",
+    (text) => {
+      html_text = text;
+      finished_count++;
+      if (finished_count == 2) {
+        generate(html_text, js_text);
+      }
+    },
+    () => {
+      html_text = null;
+      finished_count++;
+      if (finished_count == 2) {
+        generate(html_text, js_text);
+      }
+    },
+  );
+  getFileFromServer(
+    "./bundle_portable.js",
+    (text) => {
+      js_text = text;
+      finished_count++;
+      if (finished_count == 2) {
+        generate(html_text, js_text);
+      }
+    },
+    () => {
+      js_text = null;
+      finished_count++;
+      if (finished_count == 2) {
+        generate(html_text, js_text);
+      }
+    },
+  );
+}
+
 var theme = null;
+var theme_css = null;
 try {
   theme = localStorage.getItem("UserSelectedUITheme");
 } catch (e) {}
 if (!theme || !/^[A-Za-z0-9_-]+$/.test(theme)) {
   theme = "dark";
 }
+getFileFromServer(
+  `./assets/theme-ui-${theme}.css`,
+  (text) => {
+    theme_css = text;
+    document.getElementById("download-portable").textContent =
+      "Save portable HTML";
+  },
+  () => {
+    theme_css = "";
+    document.getElementById("download-portable").textContent =
+      "Save portable HTML";
+  },
+);
 
 if (typeof sessionStorage === "undefined") {
   GoToErrorPage(
@@ -154,6 +376,32 @@ if (window.location.hash == "") {
         document.getElementById("link-length-80k").hidden = false;
         document.getElementById("link-length-note").hidden = false;
       }
+
+      document.getElementById("download-portable").onclick = (e) => {
+        if (theme_css == null) {
+          return;
+        }
+        e.target.textContent = "Generating file...";
+        GenerateCSSForceDataURL(data.css_tokens, (css_text) => {
+          GeneratePortableHTML(
+            data,
+            playable_link,
+            `${css_text}${theme_css}`,
+            (text) => {
+              if (typeof text == "string") {
+                DownloadFile(text, "game.html", "text/html");
+                e.target.textContent = "File saved";
+              } else {
+                e.target.textContent = "Error: Failed to generate HTML file";
+              }
+              setTimeout(() => {
+                e.target.textContent = "Save portable HTML";
+              }, 1500);
+            },
+          );
+        });
+      };
+
       console.log(playable_link);
       document.getElementById("playable-link").textContent =
         playable_link.length > 32768

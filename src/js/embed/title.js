@@ -63,7 +63,7 @@ export class TitleWidget {
     this.LogoBanner.href = "https://github.com/fairy-stockfish/Fairy-Stockfish";
     this.Logo = document.createElement("div");
     this.Logo.classList.add("logo");
-    this.Logo.style.backgroundImage = LogoURL;
+    this.Logo.style.backgroundImage = `url("${LogoURL}")`;
     this.BannerText = document.createElement("p");
     this.BannerText.classList.add("banner-text");
     this.BannerText.textContent = "Powered by Fairy-Stockfish";

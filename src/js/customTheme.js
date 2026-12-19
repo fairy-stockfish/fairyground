@@ -1,6 +1,7 @@
 const m = require("mithril");
 import * as themeutil from "./chessgroundtheme.js";
 import * as colorutil from "./colorUtil.js";
+import { ArrayBufferToMap, MapToArrayBuffer } from "./mapFile.js";
 
 const CSSURLAbsolutePathToRelativePathMatcher = new RegExp(
   ".*?\\/assets\\/",
@@ -9,140 +10,6 @@ const CSSURLAbsolutePathToRelativePathMatcher = new RegExp(
 
 const transparent_background_image =
   "data:image/svg+xml;base64,PHN2ZyB2ZXJzaW9uPSIxLjEiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgeG1sbnM6eGxpbms9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkveGxpbmsiIHZpZXdCb3g9IjAgMCAyIDIiPgo8ZyBmaWxsPSIjZmZmIj48cmVjdCB4PSIwIiB5PSIwIiB3aWR0aD0iMiIgaGVpZ2h0PSIyIi8+PC9nPjxnIGZpbGw9IiNjMGMwYzAiPjxyZWN0IHg9IjAiIHk9IjEiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiLz48cmVjdCB4PSIxIiB5PSIwIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIi8+PC9nPjwvc3ZnPg==";
-
-// Latin-1 only
-export function StringToUint8Array(str) {
-  if (typeof str != "string") {
-    throw TypeError();
-  }
-  const uint8 = new Uint8Array(str.length);
-  let i = 0;
-  for (i = 0; i < str.length; i++) {
-    uint8[i] = str.charCodeAt(i);
-  }
-  return uint8;
-}
-
-// Latin-1 only
-export function Uint8ArrayToString(buffer) {
-  if (!(buffer instanceof Uint8Array)) {
-    throw TypeError();
-  }
-  const CHUNK = 32768;
-  let s = [];
-  for (let i = 0; i < buffer.length; i += CHUNK) {
-    s.push(String.fromCharCode(...buffer.subarray(i, i + CHUNK)));
-  }
-  return s.join("");
-}
-
-function Int32ToUint8(number) {
-  if (typeof number != "number") {
-    throw TypeError();
-  }
-  let num = number;
-  if (number > 0x7fffffff) {
-    num = 0x7fffffff;
-  } else if (number < 0) {
-    num = 0;
-  }
-  return [
-    num & 0xff,
-    (num & 0xff00) >> 8,
-    (num & 0xff0000) >> 16,
-    (num & 0x7f000000) >> 24,
-  ];
-}
-
-// Latin-1 only
-function StringToValue(string) {
-  if (typeof string != "string") {
-    throw TypeError();
-  }
-  if (typeof string != "string") {
-    throw TypeError();
-  }
-  const uint8 = StringToUint8Array(`    ${string}`);
-  const length_uint8 = Int32ToUint8(string.length);
-  uint8[0] = length_uint8[0];
-  uint8[1] = length_uint8[1];
-  uint8[2] = length_uint8[2];
-  uint8[3] = length_uint8[3];
-  return uint8;
-}
-
-function MapToArrayBuffer(map) {
-  if (!(map instanceof Map)) {
-    throw TypeError();
-  }
-  let entries = [];
-  let byte_length = 0;
-  let _value;
-  map.forEach((value, key) => {
-    if (typeof key == "string" && typeof value == "string") {
-      _value = StringToValue(key);
-      byte_length += _value.length;
-      entries.push(_value);
-      _value = StringToValue(value);
-      byte_length += _value.length;
-      entries.push(_value);
-    }
-  });
-  const result = new Uint8Array(byte_length);
-  let i;
-  byte_length = 0;
-  for (i = 0; i < entries.length; i++) {
-    result.set(entries[i], byte_length);
-    byte_length += entries[i].length;
-  }
-  return result.buffer;
-}
-
-function ArrayBufferToMap(FileArrayBuffer) {
-  if (!(FileArrayBuffer instanceof ArrayBuffer)) {
-    throw TypeError();
-  }
-  const uint8 = new Uint8Array(FileArrayBuffer);
-  const result = new Map([["", ""]]);
-  let i = 0;
-  let state = 0;
-  let length = 0;
-  let key;
-  let value;
-  result.clear();
-  while (i < uint8.length) {
-    if (uint8.length - i < 4) {
-      console.error("File is truncated.");
-      return null;
-    }
-    length =
-      uint8[i] |
-      (uint8[i + 1] << 8) |
-      (uint8[i + 2] << 16) |
-      (uint8[i + 3] << 24);
-    i += 4;
-    if (i + length > uint8.length) {
-      console.error("File is truncated.");
-      return null;
-    }
-    if (state == 0) {
-      key = Uint8ArrayToString(uint8.subarray(i, i + length));
-      state = 1;
-    } else if (state == 1) {
-      value = Uint8ArrayToString(uint8.subarray(i, i + length));
-      result.set(key, value);
-      state = 0;
-    } else {
-      return null;
-    }
-    i += length;
-  }
-  if (state == 1) {
-    console.error("File is truncated.");
-    return null;
-  }
-  return result;
-}
 
 function DataURLToFileString(DataURL) {
   if (typeof DataURL != "string") {
@@ -215,6 +82,19 @@ function PieceIDToChessgroundCSSSelector(PieceID, Orientation) {
     return `.userdefined .cg-wrap.orientation-${Orientation} piece.${piece_id}.${piece_color},.userdefined .cg-wrap.pocket-${pocket_position} piece.${piece_id}.${piece_color}`;
   } else {
     return `.userdefined .cg-wrap.orientation-${Orientation} piece.${piece_id}`;
+  }
+}
+
+function AbsolutePathToRelativePath(url) {
+  if (typeof url != "string") {
+    throw TypeError();
+  }
+  if (url.startsWith("data:")) {
+    return url;
+  } else if (url.startsWith("blob:")) {
+    return "";
+  } else {
+    return url.replace(CSSURLAbsolutePathToRelativePathMatcher, "./assets/");
   }
 }
 
@@ -540,21 +420,6 @@ export class CustomTheme {
   }
 
   GenerateCSS() {
-    function absolute_path_to_relative_path(url) {
-      if (typeof url != "string") {
-        return null;
-      }
-      if (url.startsWith("data:")) {
-        return url;
-      } else if (url.startsWith("blob:")) {
-        return "";
-      } else {
-        return url.replace(
-          CSSURLAbsolutePathToRelativePathMatcher,
-          "./assets/",
-        );
-      }
-    }
     const style = this.ComputeStyle();
     const piece_characters = themeutil.PieceCharacters;
     let css = [
@@ -565,7 +430,7 @@ export class CustomTheme {
     let value = style.get("board");
     if (value) {
       css.push(
-        `.userdefinedboard cg-board::before{background-image:url("${absolute_path_to_relative_path(value)}")}`,
+        `.userdefinedboard cg-board::before{background-image:url("${AbsolutePathToRelativePath(value)}")}`,
       );
     }
     for (i = 0; i < piece_characters.length; i++) {
@@ -576,7 +441,7 @@ export class CustomTheme {
           "white",
         );
         css.push(
-          `${query_selector}{background-image:url("${absolute_path_to_relative_path(value)}")}`,
+          `${query_selector}{background-image:url("${AbsolutePathToRelativePath(value)}")}`,
         );
       }
     }
@@ -588,11 +453,48 @@ export class CustomTheme {
           "black",
         );
         css.push(
-          `${query_selector}{background-image:url("${absolute_path_to_relative_path(value)}")}`,
+          `${query_selector}{background-image:url("${AbsolutePathToRelativePath(value)}")}`,
         );
       }
     }
     return css.join("");
+  }
+
+  GenerateCSSTokens() {
+    const style = this.ComputeStyle();
+    const piece_characters = themeutil.PieceCharacters;
+    let css = [
+      `\x02.userdefinedboard{--dark-square-color:${style.get("dark")};--light-square-color:${style.get("light")};--square-aspect-ratio:${style.get("aspect")}}`,
+    ];
+    let query_selector = "";
+    let i = 0;
+    let value = style.get("board");
+    if (value) {
+      css.push(
+        `.userdefinedboard cg-board::before\x02${AbsolutePathToRelativePath(value)}`,
+      );
+    }
+    for (i = 0; i < piece_characters.length; i++) {
+      value = style.get(`w${piece_characters[i]}`);
+      if (value) {
+        query_selector = PieceIDToChessgroundCSSSelector(
+          piece_characters[i],
+          "white",
+        );
+        css.push(`${query_selector}\x02${AbsolutePathToRelativePath(value)}`);
+      }
+    }
+    for (i = 0; i < piece_characters.length; i++) {
+      value = style.get(`b${piece_characters[i]}`);
+      if (value) {
+        query_selector = PieceIDToChessgroundCSSSelector(
+          piece_characters[i],
+          "black",
+        );
+        css.push(`${query_selector}\x02${AbsolutePathToRelativePath(value)}`);
+      }
+    }
+    return css.join("\x01");
   }
 
   ToStyleFile() {

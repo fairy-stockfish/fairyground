@@ -101,9 +101,9 @@ export var ParseStringifiedGameStateInformationTree = (stringified_tree) => {
       current_node.Move.TextAfter = position_information.TextAfter;
       current_node.Move.TextBefore = position_information.TextBefore;
       for (j = 0; j < position_information.Symbols.length; j++) {
-        symbol_number = parseInt(position_information.Symbols.slice(1));
-        if (symbol_number >= 0 && symbol_number < moveutil.Symbols.length) {
-          current_node.Move.Symbol = moveutil.Symbols[symbol_number];
+        symbol_number = parseInt(position_information.Symbols[j].slice(1));
+        if (symbol_number >= 1 && symbol_number <= moveutil.Symbols.length) {
+          current_node.Move.Symbol = moveutil.Symbols[symbol_number - 1];
         }
       }
       current_node.AdditionalInformation = position_information;

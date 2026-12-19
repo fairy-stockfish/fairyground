@@ -15,6 +15,7 @@ import * as timing from "./timing.js";
 import * as analysisutil from "./analysisUtil.js";
 import * as autoanalysis from "./automaticAnalysis.js";
 import * as customtheme from "./customTheme.js";
+import * as mapfile from "./mapFile.js";
 import * as soundthemes from "./soundThemes.js";
 import * as variantinihandler from "./variantIniHandler.js";
 import * as symboleditor from "./symbolEditor.js";
@@ -1118,7 +1119,6 @@ class GameTree {
       }
       let result = [];
       result.push(move);
-      console.log(board.moveStack());
       if (move) {
         board.pop();
         result.push(board.sanMove(move, notation));
@@ -1135,7 +1135,6 @@ class GameTree {
       result.push(node.Move.Symbol.join(" "));
       result.push(board.legalMoves());
       result.push(`${prev_node_id}`);
-      console.log(result);
       return result.join("\x03");
     }
     const headers = this.GetHeaders("?", "?");
@@ -1165,15 +1164,10 @@ class GameTree {
           prev_node_id,
         ),
       );
-
       for (i = pointer.NextNodes.length - 1; i >= 0; i--) {
         stack.push(pointer.NextNodes[i]);
       }
-
-      console.log(pointer.Move.Move);
     }
-    console.log(tree_items);
-    console.log(nodes);
     headers.forEach((value, key) => {
       header_items.push(`${key}\x03${value}`);
     });
@@ -7075,13 +7069,15 @@ const App = () => {
 
   const shareGame = () => {
     const bc = new BroadcastChannel("fairyground-share-game");
-    window.addEventListener("beforeunload", () => {
+    const on_unload = () => {
       bc.close();
-    });
+    };
+    window.addEventListener("beforeunload", on_unload);
     current_theme.ResetAll();
-    const style = customtheme.Uint8ArrayToString(
+    const style = mapfile.Uint8ArrayToString(
       new Uint8Array(current_theme.ToStyleFile()),
     );
+    const css_tokens = current_theme.GenerateCSSTokens();
     const pgn = `${gametree.GetHeaderString("?", "?")}\n\n${gametree.ToString(ffish.Notation.SAN, true)}`;
     const ini = variants_ini_handler.Get(gametree.Variant) || null;
     const orientation = board_orientation;
@@ -7089,6 +7085,12 @@ const App = () => {
     const coordinate = dropdownBoardCoordinate.selectedIndex;
     const move_list_style = dropdownPGNStyle.value;
     const current_move = gametree.GetPathOfMove(gametree.CurrentMove) ?? [];
+    const notation_index = simplenotations.indexOf(
+      dropdownNotationSystem.value,
+    );
+    const notation_object =
+      ffishnotationobjects[notation_index < 0 ? 2 : notation_index];
+    const stringified_tree = gametree.ToStringifiedMoveTree(notation_object);
     bc.onmessage = (event) => {
       const { type, data } = event.data;
       if (type == "GET_SHARE_INFO") {
@@ -7096,6 +7098,7 @@ const App = () => {
           type: "SHARE",
           data: {
             style: style,
+            css_tokens: css_tokens,
             pgn: pgn,
             ini: ini,
             orientation: orientation,
@@ -7103,9 +7106,11 @@ const App = () => {
             coordinate: coordinate,
             move_list_style: move_list_style,
             current_move: current_move,
+            stringified_tree: stringified_tree,
           },
         });
         bc.close();
+        window.removeEventListener("beforeunload", on_unload);
       }
     };
     window.open("./share.html", "_blank");
@@ -7120,7 +7125,7 @@ const App = () => {
     let css_buffer, pgn_text, ini_text;
     try {
       if (css) {
-        css_buffer = customtheme.StringToUint8Array(
+        css_buffer = mapfile.StringToUint8Array(
           lzmalib.DecodeQuery(css),
         ).buffer;
       }
@@ -7296,6 +7301,7 @@ const App = () => {
       "M 4,4 H 20 V 20 H 4 Z m 1,1 v 6.5 h 6.5 V 5 Z m 7.5,0 v 6.5 H 19 V 5 Z M 19,12.5 H 12.5 V 19 H 19 Z M 11.5,19 V 12.5 H 5 V 19 Z",
     share:
       "m 15.125,2 a 0.625,0.625 0 0 0 0,1.25 h 4.741211 L 9.6831055,13.433105 a 0.6257895,0.6257895 0 0 0 0.8837885,0.88379 L 20.75,4.133789 V 8.875 a 0.625,0.625 0 0 0 1.25,0 V 2.625 A 0.625,0.625 0 0 0 21.375,2 Z M 3.875,5.75 A 1.875,1.875 0 0 0 2,7.625 v 12.5 A 1.875,1.875 0 0 0 3.875,22 h 12.5 a 1.875,1.875 0 0 0 1.875,-1.875 v -8.295898 a 0.625,0.625 0 0 0 -1.25,0 V 20.125 A 0.625,0.625 0 0 1 16.375,20.75 H 3.875 A 0.625,0.625 0 0 1 3.25,20.125 V 7.625 A 0.625,0.625 0 0 1 3.875,7 h 8.295899 a 0.625,0.625 0 0 0 0.625,-0.625 0.625,0.625 0 0 0 -0.625,-0.625 z",
+    busy: "M 3.001277,2.7142857 A 0.71428576,0.71428576 0 0 1 3.7155623,2 H 19.429847 a 0.71428576,0.71428576 0 0 1 0,1.4285715 h -1.428576 v 1.4285712 a 6.4285714,6.4285714 0 0 1 -3.652853,5.7999983 c -0.414288,0.198575 -0.632855,0.538573 -0.632855,0.84286 V 12.5 c 0,0.304283 0.220003,0.64429 0.632855,0.842856 a 6.4285714,6.4285714 0 0 1 3.652853,5.800002 v 1.428571 h 1.428576 a 0.71428614,0.71428614 0 0 1 0,1.42857 H 3.7155623 a 0.71428614,0.71428614 0 1 1 0,-1.42857 H 5.1441337 V 19.142858 A 6.4285714,6.4285714 0 0 1 8.7969906,13.342856 C 9.2112767,13.14429 9.429848,12.804283 9.429848,12.5 v -0.999999 c 0,-0.304287 -0.2200003,-0.644285 -0.6328574,-0.84286 A 6.4285714,6.4285714 0 0 1 5.1441337,4.8571427 V 3.4285715 H 3.7155623 A 0.71428576,0.71428576 0 0 1 3.001277,2.7142857 m 3.5714283,0.7142858 v 1.4285712 a 5,5 0 0 0 2.8414284,4.5114288 c 0.7614283,0.3657144 1.4442853,1.1299995 1.4442853,2.1299995 v 1.002856 c 0,1.000002 -0.682857,1.764284 -1.4442853,2.129998 a 5,5 0 0 0 -2.8414284,4.511433 v 1.428571 H 16.5727 v -1.428571 a 5,5 0 0 0 -2.841422,-4.511433 c -0.761432,-0.365714 -1.444287,-1.128566 -1.444287,-2.129998 v -1.002856 c 0,-1 0.682855,-1.7642851 1.444287,-2.1299995 A 5,5 0 0 0 16.5727,4.8571427 V 3.4285715 Z",
   };
 
   const icon = (name, size) => {
