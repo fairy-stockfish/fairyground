@@ -3,6 +3,7 @@ import * as pgnutil from "./pgn.js";
 import * as ffishlib from "./ffish.js";
 import * as fairyview from "./fairyview.js";
 import * as cssutil from "./css.js";
+import * as gamestate from "./gamestate.js";
 
 const fake_url = new URL(window.location.href.replace("#", "?"));
 const params = new URLSearchParams(fake_url.search);
@@ -35,15 +36,64 @@ let press_to_move = true,
 var FairyViewInstance;
 let start_time = Date.now();
 
+function DisplayErrorMessage(Message) {
+  if (typeof Message != "string") {
+    throw TypeError();
+  }
+  let errdiv = document.createElement("div");
+  errdiv.classList.add("error-message-div");
+  let errmsg = document.createElement("p");
+  errmsg.textContent = Message;
+  errmsg.classList.add("error-message");
+  errdiv.appendChild(errmsg);
+  document.body.appendChild(errdiv);
+}
+
 function AfterInitialization() {
+  if (variants_ini) {
+    ffishlib.ffish.loadVariantConfig(variants_ini);
+  }
+  let pgn = pgnutil.ParseSinglePGN(PGN);
+  let variant = (pgn.headers.get("Variant") || "chess").toLowerCase();
+  if (variant == "standard") {
+    variant = "chess";
+  }
+  let is960 = variant.endsWith("960");
+  variant = variant.replace(/960$/, "");
+  if (!ffishlib.ffish.variants().split(" ").includes(variant)) {
+    DisplayErrorMessage(`Error: Cannot load variant: ${variant}`);
+    return;
+  }
+  if (
+    notation_index < 0 ||
+    notation_index >= ffishlib.ffishnotationobjects.length
+  ) {
+    DisplayErrorMessage(
+      `Error: Invalid move notation index: ${notation_index}`,
+    );
+    return;
+  }
+  let fen = pgn.headers.get("FEN") || ffishlib.ffish.startingFen(variant);
+  let tree = pgnutil.ParsePGNMovesToMoveTree(
+    pgn.moves,
+    variant,
+    is960,
+    fen,
+    ffishlib.ffishnotationobjects[1],
+    ffishlib.ffishnotationobjects[notation_index],
+    ffishlib.ffish,
+  );
   let config = new fairyview.FairyViewConfig(
+    tree,
     variants_ini,
     PGN,
-    notation_index,
     coordinate_index,
     orientation,
     current_move,
   );
+  config.PGNHeaders = pgn.headers;
+  config.IsCapturesToHand = ffishlib.ffish.capturesToHand(variant);
+  config.InitialFEN = fen;
   config.MoveHistoryStyle = move_history_style;
   config.ShowTitle = show_title;
   config.ShowViewer = show_viewer;
@@ -58,20 +108,20 @@ function AfterInitialization() {
   fairyviewcontainer.classList.add("fairyview-container");
   document.body.appendChild(fairyviewcontainer);
   FairyViewInstance = new fairyview.FairyView(fairyviewcontainer, config);
-  let element = document.createElement("link");
-  element.setAttribute("rel", "stylesheet");
-  element.setAttribute(
-    "href",
-    "./assets/theme-piece-" + FairyViewInstance.Variant + ".css",
-  );
-  document.head.appendChild(element);
-  element = document.createElement("link");
-  element.setAttribute("rel", "stylesheet");
-  element.setAttribute(
-    "href",
-    "./assets/theme-board-" + FairyViewInstance.Variant + "board.css",
-  );
-  document.head.appendChild(element);
+  // let element = document.createElement("link");
+  // element.setAttribute("rel", "stylesheet");
+  // element.setAttribute(
+  //   "href",
+  //   "./assets/theme-piece-" + FairyViewInstance.Variant + ".css",
+  // );
+  // document.head.appendChild(element);
+  // element = document.createElement("link");
+  // element.setAttribute("rel", "stylesheet");
+  // element.setAttribute(
+  //   "href",
+  //   "./assets/theme-board-" + FairyViewInstance.Variant + "board.css",
+  // );
+  // document.head.appendChild(element);
   window.addEventListener("resize", () => {
     FairyViewInstance.CalculateElementSize(
       window.innerWidth,
@@ -91,6 +141,8 @@ function AfterInitialization() {
   pgnutil.Free();
   // Free CSS library as we no longer use it.
   cssutil.Free();
+  // Free Game state library as we don't use it here.
+  gamestate.Free();
 }
 
 function main() {
@@ -174,13 +226,7 @@ function main() {
     }
   } catch (error) {
     console.error(error);
-    let errdiv = document.createElement("div");
-    errdiv.classList.add("error-message-div");
-    let errmsg = document.createElement("p");
-    errmsg.textContent = "Error: Syntax error in URL queries";
-    errmsg.classList.add("error-message");
-    errdiv.appendChild(errmsg);
-    document.body.appendChild(errdiv);
+    DisplayErrorMessage("Error: Syntax error in URL queries");
     return;
   }
   ffishlib.InitializeFFishJSLibrary(() => {

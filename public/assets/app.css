@@ -3192,6 +3192,10 @@ div.popup textarea {
   justify-content: center;
 }
 
+#pgnsymbol-list .glyph-number {
+  font-family: var(--font-mono);
+}
+
 #pgnsymbol-list .glyph-description {
   white-space: pre-wrap;
 }

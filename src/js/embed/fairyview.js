@@ -1,6 +1,5 @@
-import * as ffishlib from "./ffish.js";
+import * as moveutil from "./move.js";
 import * as util from "./utility.js";
-import * as pgnutil from "./pgn.js";
 import * as chessgroundwidget from "./chessground.js";
 import * as viewerwidget from "./viewer.js";
 import * as gameinfowidget from "./gameinfo.js";
@@ -10,9 +9,9 @@ import * as titlewidget from "./title.js";
 
 export class FairyViewConfig {
   constructor(
+    MoveTree,
     VariantsIni,
     PGN,
-    MoveNotation,
     CoordinateNotation,
     Orientation,
     CurrentMove,
@@ -20,19 +19,21 @@ export class FairyViewConfig {
     if (
       typeof VariantsIni != "string" ||
       typeof PGN != "string" ||
-      typeof MoveNotation != "number" ||
       typeof CoordinateNotation != "number" ||
       typeof Orientation != "number" ||
       typeof CurrentMove != "string"
     ) {
       throw TypeError();
     }
+    this.PGNHeaders = new Map([["", ""]]);
+    this.MoveTree = MoveTree;
     this.VariantsIni = VariantsIni;
     this.PGN = PGN;
-    this.Notation = MoveNotation;
     this.Coordinate = CoordinateNotation;
     this.CurrentMove = CurrentMove;
     this.Orientation = Orientation == 0 ? "white" : "black";
+    this.InitialFEN = "";
+    this.IsCapturesToHand = false;
     this.ShowTitle = true;
     this.ShowGameInformation = true;
     this.ShowViewer = true;
@@ -48,7 +49,6 @@ export class FairyViewConfig {
   destructor() {}
 }
 
-// This class must be constructed after ffish.js initialization
 export class FairyView {
   constructor(ContainerDivision, Config) {
     if (!(ContainerDivision instanceof HTMLDivElement)) {
@@ -77,32 +77,12 @@ export class FairyView {
     this.ErrorMessageDivision.appendChild(this.ErrorMessage);
     ContainerDivision.appendChild(this.ErrorMessageDivision);
 
-    let pgn = pgnutil.ParseSinglePGN(Config.PGN);
-    let variant = pgn.headers.get("Variant") || "chess";
+    let variant = Config.PGNHeaders.get("Variant") || "chess";
     this.Variant = variant.replace(/960$/, "").toLowerCase();
     this.Is960 = variant.endsWith("960");
 
     if (this.Variant == "standard") {
       this.Variant = "chess";
-    }
-
-    if (Config.VariantsIni) {
-      ffishlib.ffish.loadVariantConfig(Config.VariantsIni);
-    }
-    if (!ffishlib.ffish.variants().split(" ").includes(this.Variant)) {
-      this.ErrorMessageDivision.style.display = "";
-      this.ErrorMessage.textContent = "Error: Cannot load variant: " + variant;
-      return;
-    }
-
-    if (
-      Config.Notation < 0 ||
-      Config.Notation >= ffishlib.ffishnotationobjects.length
-    ) {
-      this.ErrorMessageDivision.style.display = "";
-      this.ErrorMessage.textContent =
-        "Error: Invalid move notation index: " + Config.Notation;
-      return;
     }
 
     if (Config.Coordinate < 0 || Config.Coordinate > 7) {
@@ -112,20 +92,19 @@ export class FairyView {
       return;
     }
 
-    this.FEN =
-      pgn.headers.get("FEN") || ffishlib.ffish.startingFen(this.Variant);
+    this.FEN = Config.InitialFEN;
     let dimensions = util.getDimensions(this.FEN);
-    let date = pgn.headers.get("Date");
-    let site = pgn.headers.get("Site") || "";
-    this.Title = pgn.headers.get("Event") || "Game";
+    let date = Config.PGNHeaders.get("Date");
+    let site = Config.PGNHeaders.get("Site") || "";
+    this.Title = Config.PGNHeaders.get("Event") || "Game";
     if (date) {
       this.Title += " on " + date;
     }
-    this.WhiteName = pgn.headers.get("White") || "Unknown";
-    this.BlackName = pgn.headers.get("Black") || "Unknown";
-    this.GameResult = pgn.headers.get("Result") || "*";
-    this.WhiteElo = pgn.headers.get("WhiteElo") || "?";
-    this.BlackElo = pgn.headers.get("BlackElo") || "?";
+    this.WhiteName = Config.PGNHeaders.get("White") || "Unknown";
+    this.BlackName = Config.PGNHeaders.get("Black") || "Unknown";
+    this.GameResult = Config.PGNHeaders.get("Result") || "*";
+    this.WhiteElo = Config.PGNHeaders.get("WhiteElo") || "?";
+    this.BlackElo = Config.PGNHeaders.get("BlackElo") || "?";
     this.Container = ContainerDivision;
     this.Wrapper = document.createElement("div");
     this.Wrapper.classList.add("fairyview-wrapper");
@@ -152,14 +131,14 @@ export class FairyView {
     // this.Wrapper.appendChild(this.ChessgroundThemeDetectorContainer);
     ContainerDivision.appendChild(this.Wrapper);
 
-    this.TitleWidget = new titlewidget.TitleWidget(this.TitleContainer);
+    this.TitleWidget = new titlewidget.TitleWidget(this.TitleContainer, "");
     this.GameInformationWidget = new gameinfowidget.GameInformationWidget(
       this.GameInformationContainer,
     );
     this.ChessgroundWidget = new chessgroundwidget.ChessgroundWidget(
       this.ChessgroundContainer,
       this.FEN,
-      ffishlib.ffish.capturesToHand(this.Variant),
+      Config.IsCapturesToHand,
       dimensions.width,
       dimensions.height,
       Config.Coordinate,
@@ -170,15 +149,17 @@ export class FairyView {
       this.ViewerContainer,
       Config.ShowMoveHistory,
     );
+
+    let tree = Config.MoveTree;
     // this.ChessgroundThemeDetector=new themeutil.ChessgroundThemeDetector(this.ChessgroundThemeDetectorContainer);
     if (
-      !this.ViewerWidget.UpdateMoveListFromPGN(
-        pgn.moves,
+      !(tree instanceof moveutil.MoveTree) ||
+      !this.ViewerWidget.UpdateMoveListFromTree(
+        tree,
         this.Variant,
         this.FEN,
         this.Is960,
         this.GameResult,
-        ffishlib.ffishnotationobjects[Config.Notation],
         Config.MoveHistoryStyle ? true : false,
         (
           FEN,
@@ -256,9 +237,9 @@ export class FairyView {
     }
     this.TitleWidget.SetEventSite(site);
     this.TitleWidget.SetAnalysisBoardURL(Config.AnalysisBoardURL);
-    this.TitleWidget.SetOpenWithPychessCallback(() => {
-      alert("This feature is currently work in progress (WIP)");
-    });
+    // this.TitleWidget.SetOpenWithPychessCallback(() => {
+    //   alert("This feature is currently work in progress (WIP)");
+    // });
     if (Config.MouseScrollToMove) {
       this.ChessgroundWidget.SetBoardOnWheelEventCallback((event, num) => {
         event.stopPropagation();

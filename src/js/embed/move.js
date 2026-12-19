@@ -404,6 +404,7 @@ export class MoveTreeNode {
     this.PreviousNode = PreviousNode;
     this.NextNodes = NextNodes.filter((value) => value instanceof MoveTreeNode);
     this.RelativePositionInParentNode = 0;
+    this.AdditionalInformation = null;
   }
 
   NextMainNode() {

@@ -116,9 +116,9 @@ function ArrayBufferToMap(FileArrayBuffer) {
       return null;
     }
     length =
-      uint8[i] +
-      (uint8[i + 1] << 8) +
-      (uint8[i + 2] << 16) +
+      uint8[i] |
+      (uint8[i + 1] << 8) |
+      (uint8[i + 2] << 16) |
       (uint8[i + 3] << 24);
     i += 4;
     if (i + length > uint8.length) {

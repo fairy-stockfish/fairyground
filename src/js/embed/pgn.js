@@ -1,9 +1,12 @@
 import * as movelib from "./move.js";
+import * as gamestate from "./gamestate.js";
+import * as util from "./utility.js";
 
 var AllPGNLineCommentMatcher = new RegExp("\\:(.*?)(\r\n|\r|\n)", "g");
 var AllWhiteSpacePlaceHolderMatcher = new RegExp("\x03", "g");
 var AllLineSplitterMatcher = new RegExp("\r\n|\r|\n", "g");
 var MoveNumberMatcher = new RegExp("(^\\d*\\.+)|(^\\d+$)", "");
+var DiscreteMoveNumberMatcher = new RegExp("^\\d+\\.+$", "");
 var WhiteSpaceMatcher = new RegExp("[ ]+", "");
 var LineSplitterReplacer = new RegExp("\\r\\n|\\r", "g");
 var SymbolLengthSorted = ["??", "?!", "!?", "!!", "?", "!"];
@@ -19,7 +22,8 @@ export var ParseSinglePGN = function (PGNString) {
   let index = 0;
   let value = "";
   let movetext = "";
-  let headers = new Map();
+  let headers = new Map([["", ""]]);
+  headers.clear();
   for (i = 0; i < texts.length; i++) {
     text = texts[i].trim();
     if (text == "") {
@@ -144,6 +148,7 @@ export var ParsePGNMovesToMoveTree = function (
   IsFischerRandom,
   InitialFEN,
   Notation,
+  DisplayNotation,
   FFishJSLibrary,
 ) {
   if (
@@ -152,6 +157,7 @@ export var ParsePGNMovesToMoveTree = function (
     typeof IsFischerRandom != "boolean" ||
     typeof InitialFEN != "string" ||
     Notation == null ||
+    DisplayNotation == null ||
     FFishJSLibrary == null
   ) {
     throw TypeError();
@@ -182,6 +188,7 @@ export var ParsePGNMovesToMoveTree = function (
   let i = 0;
   let items = PreprocessPGN(MovesText).trim().split(WhiteSpaceMatcher);
   let content = "";
+  let aftermovenum = false;
   let stack = [];
   let pointer = tree.RootNode;
   let move = null;
@@ -192,14 +199,38 @@ export var ParsePGNMovesToMoveTree = function (
   let movestack = "";
   let lastmoveindex = 0;
   let pointerandmovestack = null;
+  let uci_move = "";
+  let san_move = "";
+  let position_information = new gamestate.PositionInformation();
   tree.SetInitialCondition(initialmovenumber, sidetomove, 2);
+
+  position_information.CheckedSquares = util.getCheckSquares(board);
+  position_information.CurrentFEN = board.fen();
+  position_information.CurrentMoveSAN = "";
+  position_information.GameResult = board.result();
+  position_information.HiddenPieces = util.getHiddenDroppablePiece(
+    board.fen(),
+    board.turn(),
+    board.legalMoves(),
+  );
+  position_information.UCIMove = "";
+
+  pointer.AdditionalInformation = position_information;
+
   for (i = 0; i < items.length; i++) {
+    if (DiscreteMoveNumberMatcher.test(items[i])) {
+      if (aftermovenum) {
+        console.warn("A move number is next to previous one: ", content);
+      }
+      aftermovenum = true;
+      continue;
+    }
     content = items[i].replace(MoveNumberMatcher, "");
     if (content == "") {
       continue;
     }
     if (content.startsWith("{") && content.endsWith("}")) {
-      if (pointer == tree.RootNode || addingvariation) {
+      if (addingvariation || aftermovenum) {
         textbefore.push(
           content.slice(1, -1).replace(AllWhiteSpacePlaceHolderMatcher, " "),
         );
@@ -209,7 +240,8 @@ export var ParsePGNMovesToMoveTree = function (
           .replace(AllWhiteSpacePlaceHolderMatcher, " ");
       }
     } else if (content.startsWith("$")) {
-      if (pointer == tree.RootNode) {
+      // Only supports displaying Nunn's convention glyphs currently ($1-$6)
+      if (pointer == tree.RootNode || addingvariation || aftermovenum) {
         console.warn("A numeric annotation glyph must be added after a move.");
         continue;
       } else if (pointer.Move.Symbol != "") {
@@ -240,7 +272,7 @@ export var ParsePGNMovesToMoveTree = function (
         return null;
       }
     } else if (content == "(") {
-      if (pointer == tree.RootNode || addingvariation) {
+      if (pointer == tree.RootNode || addingvariation || aftermovenum) {
         console.error(
           "Error parsing PGN: A variation line must be added after a move.",
         );
@@ -254,6 +286,12 @@ export var ParsePGNMovesToMoveTree = function (
         console.error("Error parsing PGN: Cannot add empty variation lines.");
         board.delete();
         return null;
+      } else if (aftermovenum) {
+        console.error(
+          "Error parsing PGN: A move must exist after move number.",
+        );
+        board.delete();
+        return null;
       }
       pointerandmovestack = stack.pop();
       pointer = pointerandmovestack.currentnode;
@@ -264,6 +302,7 @@ export var ParsePGNMovesToMoveTree = function (
       if (addingvariation) {
         board.pop();
       }
+      aftermovenum = false;
       moveandsymbol = GetSymbolFromMove(content);
       if (!board.pushSan(moveandsymbol.move, Notation)) {
         console.error("Error parsing PGN: Illegal move: " + moveandsymbol.move);
@@ -273,10 +312,11 @@ export var ParsePGNMovesToMoveTree = function (
       movestack = board.moveStack();
       lastmoveindex = movestack.lastIndexOf(" ");
       if (lastmoveindex < 0) {
-        move = new movelib.Move(movestack, 0, 0);
+        uci_move = movestack;
       } else {
-        move = new movelib.Move(movestack.slice(lastmoveindex + 1), 0, 0);
+        uci_move = movestack.slice(lastmoveindex + 1);
       }
+      move = new movelib.Move(uci_move, 0, 0);
       if (textbefore.length > 0) {
         move.TextBefore = textbefore.join(" ");
         textbefore = [];
@@ -284,6 +324,23 @@ export var ParsePGNMovesToMoveTree = function (
       if (moveandsymbol.symbol) {
         move.Symbol = moveandsymbol.symbol;
       }
+      board.pop();
+      san_move = board.sanMove(uci_move, DisplayNotation);
+      board.push(uci_move);
+
+      // Position informations
+      position_information = new gamestate.PositionInformation();
+      position_information.CheckedSquares = util.getCheckSquares(board);
+      position_information.CurrentFEN = board.fen();
+      position_information.CurrentMoveSAN = san_move;
+      position_information.GameResult = board.result();
+      position_information.HiddenPieces = util.getHiddenDroppablePiece(
+        board.fen(),
+        board.turn(),
+        board.legalMoves(),
+      );
+      position_information.UCIMove = uci_move;
+
       if (addingvariation) {
         pointer = pointer.ParentNode();
         pointer.AddVariationNode(new movelib.MoveTreeNode(move, pointer, []));
@@ -293,6 +350,7 @@ export var ParsePGNMovesToMoveTree = function (
         pointer.AddMainNode(new movelib.MoveTreeNode(move, pointer, []));
         pointer = pointer.NextMainNode();
       }
+      pointer.AdditionalInformation = position_information;
     }
   }
   pointer = tree.RootNode;
@@ -308,6 +366,7 @@ export var Free = function () {
   AllLineSplitterMatcher = null;
   AllPGNLineCommentMatcher = null;
   AllWhiteSpacePlaceHolderMatcher = null;
+  DiscreteMoveNumberMatcher = null;
   MoveNumberMatcher = null;
   WhiteSpaceMatcher = null;
   LineSplitterReplacer = null;

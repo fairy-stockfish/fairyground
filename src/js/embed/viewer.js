@@ -1,9 +1,8 @@
 import * as moveutil from "./move.js";
-import * as pgnutil from "./pgn.js";
-import * as ffishlib from "./ffish.js";
 import * as util from "./utility.js";
+import * as gamestate from "./gamestate.js";
 
-const BlankSplitter = new RegExp("[ ]+");
+// const BlankSplitter = new RegExp("[ ]+");
 const MoveTextActionPartsMatcher = new RegExp("\\[.*?\\]", "g");
 
 function SymbolToText(MoveSymbol) {
@@ -73,30 +72,30 @@ function DecompressCurrentMove(CurrentMove) {
   return result;
 }
 
-class GameStateInformation {
-  constructor(FFishBoardObject) {
-    if (FFishBoardObject == null) {
-      throw TypeError();
-    }
-    this.CurrentFEN = FFishBoardObject.fen();
-    this.CheckedSquares = util.getCheckSquares(FFishBoardObject);
-    this.GameResult = FFishBoardObject.result();
-    this.MoverRound = FFishBoardObject.turn() ? 0 : 1;
-    this.HiddenPieces = util.getHiddenDroppablePiece(
-      this.CurrentFEN,
-      this.MoverRound == 0,
-      FFishBoardObject.legalMoves(),
-    );
-    this.FullMoveNumber = FFishBoardObject.fullmoveNumber();
-    if (this.GameResult == "*") {
-      if (FFishBoardObject.result(true) != "*") {
-        this.GameResult = FFishBoardObject.result(true);
-      } else if (FFishBoardObject.result(false) != "*") {
-        this.GameResult = FFishBoardObject.result(false);
-      }
-    }
-  }
-}
+// class GameStateInformation {
+//   constructor(FFishBoardObject) {
+//     if (FFishBoardObject == null) {
+//       throw TypeError();
+//     }
+//     this.CurrentFEN = FFishBoardObject.fen();
+//     this.CheckedSquares = util.getCheckSquares(FFishBoardObject);
+//     this.GameResult = FFishBoardObject.result();
+//     this.MoverRound = FFishBoardObject.turn() ? 0 : 1;
+//     this.HiddenPieces = util.getHiddenDroppablePiece(
+//       this.CurrentFEN,
+//       this.MoverRound == 0,
+//       FFishBoardObject.legalMoves(),
+//     );
+//     this.FullMoveNumber = FFishBoardObject.fullmoveNumber();
+//     if (this.GameResult == "*") {
+//       if (FFishBoardObject.result(true) != "*") {
+//         this.GameResult = FFishBoardObject.result(true);
+//       } else if (FFishBoardObject.result(false) != "*") {
+//         this.GameResult = FFishBoardObject.result(false);
+//       }
+//     }
+//   }
+// }
 
 class MainMoveElement {
   constructor() {
@@ -303,24 +302,28 @@ export class ViewerWidget {
     if (typeof Callback != "function" || typeof ScrollMoveList != "boolean") {
       throw TypeError();
     }
-    let gamestate = this.CurrentMove.GameState;
-    if (!(gamestate instanceof GameStateInformation)) {
+    let game_state = this.CurrentMove.AdditionalInformation;
+    if (!(game_state instanceof gamestate.PositionInformation)) {
       return;
     }
     this.UpdateCurrentMove();
-    let currentfen = gamestate.CurrentFEN;
-    let moverround = this.CurrentMove.Move.MoverRound;
+    let currentfen = game_state.CurrentFEN;
+    let moverround = game_state.CurrentMoverRound;
     if (this.CurrentMove == this.MoveTree.RootNode) {
       moverround = this.MoveTree.InitialMoverRound == 0 ? 1 : 0;
       if (ScrollMoveList) {
-        this.MoveListWrapper.scrollTo(0, 0);
+        this.MoveListWrapper.scrollTo({
+          left: 0,
+          top: 0,
+          behavior: "smooth",
+        });
       }
     }
     let lastmove = [];
     let destination_square = "";
-    if (this.CurrentMove.Move.Move != "") {
-      let move = util.parseUCIMove(this.CurrentMove.Move.Move);
-      if (this.CurrentMove.Move.Move.includes("@")) {
+    if (game_state.UCIMove != "") {
+      let move = util.parseUCIMove(game_state.UCIMove);
+      if (game_state.UCIMove.includes("@")) {
         lastmove = [move[0], util.convertSquareToChessgroundXKey(move[1])];
         destination_square = move[1];
       } else if (move[0] == move[1] && move[3] != "") {
@@ -337,9 +340,9 @@ export class ViewerWidget {
         destination_square = move[1];
       }
     }
-    let checkedsquares = gamestate.CheckedSquares;
-    let gameresult = gamestate.GameResult;
-    let hiddenpieces = gamestate.HiddenPieces;
+    let checkedsquares = game_state.CheckedSquares;
+    let gameresult = game_state.GameResult;
+    let hiddenpieces = game_state.HiddenPieces;
     let boardnotes = "";
     let movenotes = "";
     let index = 0,
@@ -387,10 +390,11 @@ export class ViewerWidget {
             let rect = element.MoveElement.getBoundingClientRect();
             let anchor_rect = this.MoveListFirstElement.getBoundingClientRect();
             let parent_rect = this.MoveListWrapper.getBoundingClientRect();
-            this.MoveListWrapper.scrollTo(
-              0,
-              rect.top - anchor_rect.top - parent_rect.height / 2,
-            );
+            this.MoveListWrapper.scrollTo({
+              left: 0,
+              top: rect.top - anchor_rect.top - parent_rect.height / 2,
+              behavior: "smooth",
+            });
 
             //element.MoveElement.scrollIntoView({behavior:"auto",block:"center"});
           }
@@ -436,52 +440,33 @@ export class ViewerWidget {
     );
   }
 
-  UpdateMoveListFromPGN(
-    PGNMoves,
+  UpdateMoveListFromTree(
+    MoveTree,
     Variant,
     FEN,
     Is960,
     Result,
-    Notation,
     IsHalfMovePerLineMode,
     OnPositionChangeCallback,
   ) {
     if (
-      typeof PGNMoves != "string" ||
+      !(MoveTree instanceof moveutil.MoveTree) ||
       typeof Variant != "string" ||
       typeof FEN != "string" ||
       typeof Is960 != "boolean" ||
       typeof Result != "string" ||
-      Notation == null ||
       typeof IsHalfMovePerLineMode != "boolean" ||
       typeof OnPositionChangeCallback != "function"
     ) {
       throw TypeError();
     }
-    const notation = Notation;
-    let movetree = pgnutil.ParsePGNMovesToMoveTree(
-      PGNMoves,
-      Variant,
-      Is960,
-      FEN,
-      ffishlib.ffish.Notation.SAN,
-      ffishlib.ffish,
-    );
-    if (movetree == null) {
-      return false;
-    }
+    let movetree = MoveTree;
     this.MoveTree = movetree;
     this.CurrentMove = movetree.RootNode;
     this.MoveElementList = [];
-    let fenitems = FEN.split(BlankSplitter);
-    let initialmoverround = fenitems[1] == "b" ? 1 : 0;
-    let initialmovenumber = parseInt(fenitems.pop()) || 1;
-    movetree.SetInitialCondition(initialmovenumber, initialmoverround, 2);
-    let tmpboard = new ffishlib.ffish.Board(Variant, FEN, Is960);
     let i = 0;
     let branchlevel = 0;
     let tokens = movetree.ToPGNTokens(2);
-    let stack = [];
     let currentmainmoveelement = new MainMoveElement();
     let previousmainmovenode, previousmainmoveelement;
     let index = 0,
@@ -503,7 +488,16 @@ export class ViewerWidget {
     element.textContent = `Variant: ${Variant[0].toUpperCase()}${Variant.substring(1)}`;
     this.MoveListWrapper.appendChild(element);
     this.MoveListFirstElement = element;
-    movetree.RootNode.GameState = new GameStateInformation(tmpboard);
+    text = movetree.RootNode.Move.TextAfter.replace(
+      MoveTextActionPartsMatcher,
+      "",
+    );
+    if (text) {
+      element = document.createElement("p");
+      element.classList.add("main-line-text-after");
+      element.textContent = text;
+      this.MoveListWrapper.appendChild(element);
+    }
     for (i = 0; i < tokens.length; i++) {
       if (tokens[i].IsSplitter) {
         if (tokens[i].Move.Move == "(") {
@@ -516,8 +510,6 @@ export class ViewerWidget {
             element.classList.add("splitter");
             branchelement.appendChild(element);
           }
-          stack.push(tmpboard.moveStack());
-          tmpboard.pop();
           branchlevel++;
         } else if (tokens[i].Move.Move == ")") {
           if (branchlevel == 1) {
@@ -528,9 +520,6 @@ export class ViewerWidget {
             element.classList.add("splitter");
             branchelement.appendChild(element);
           }
-          tmpboard.reset();
-          tmpboard.setFen(FEN);
-          tmpboard.pushMoves(stack.pop());
           branchlevel--;
         }
       } else {
@@ -570,10 +559,8 @@ export class ViewerWidget {
             }
           }
           if (tokens[i].Move.MoverRound == 0 || IsHalfMovePerLineMode) {
-            currentmainmoveelement.Move1Element.textContent = tmpboard.sanMove(
-              tokens[i].Move.Move,
-              notation,
-            );
+            currentmainmoveelement.Move1Element.textContent =
+              tokens[i].Node.AdditionalInformation.CurrentMoveSAN;
             currentmainmoveelement.Move1Element.classList.add("valid");
             if (
               tokens[i].Move.TextAfter.includes("[%cal") ||
@@ -581,9 +568,7 @@ export class ViewerWidget {
             ) {
               currentmainmoveelement.Move1Element.classList.add("has-markers");
             }
-            tmpboard.push(tokens[i].Move.Move);
             (function (node, widget) {
-              node.GameState = new GameStateInformation(tmpboard);
               currentmainmoveelement.Move1Element.onclick = () => {
                 widget.CurrentMove = node;
                 widget.OnPositionUpdated(OnPositionChangeCallback, false);
@@ -598,10 +583,8 @@ export class ViewerWidget {
               ),
             );
           } else {
-            currentmainmoveelement.Move2Element.textContent = tmpboard.sanMove(
-              tokens[i].Move.Move,
-              notation,
-            );
+            currentmainmoveelement.Move2Element.textContent =
+              tokens[i].Node.AdditionalInformation.CurrentMoveSAN;
             currentmainmoveelement.Move2Element.classList.add("valid");
             if (
               tokens[i].Move.TextAfter.includes("[%cal") ||
@@ -609,9 +592,7 @@ export class ViewerWidget {
             ) {
               currentmainmoveelement.Move2Element.classList.add("has-markers");
             }
-            tmpboard.push(tokens[i].Move.Move);
             (function (node, widget) {
-              node.GameState = new GameStateInformation(tmpboard);
               currentmainmoveelement.Move2Element.onclick = () => {
                 widget.CurrentMove = node;
                 widget.OnPositionUpdated(OnPositionChangeCallback, false);
@@ -710,14 +691,13 @@ export class ViewerWidget {
             branchelement.appendChild(element);
           }
           element = document.createElement("p");
-          element.textContent = tmpboard.sanMove(tokens[i].Move.Move, notation);
+          element.textContent =
+            tokens[i].Node.AdditionalInformation.CurrentMoveSAN;
           element.classList.add("branch-move");
           if (tokens[i].Move.Symbol) {
             element.textContent += tokens[i].Move.Symbol;
           }
-          tmpboard.push(tokens[i].Move.Move);
           (function (node, widget) {
-            node.GameState = new GameStateInformation(tmpboard);
             element.onclick = () => {
               widget.CurrentMove = node;
               widget.OnPositionUpdated(OnPositionChangeCallback, false);
@@ -749,8 +729,6 @@ export class ViewerWidget {
     if (tokens[0] && tokens[0].Move.TextBefore) {
       movetree.RootNode.Move.TextAfter = tokens[0].Move.TextBefore;
     }
-    tmpboard.delete();
-    tmpboard = null;
     this.PreviousPositionButton.onclick = () => {
       if (this.CurrentMove.PreviousNode) {
         this.CurrentMove = this.CurrentMove.PreviousNode;

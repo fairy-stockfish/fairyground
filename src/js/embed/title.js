@@ -1,6 +1,9 @@
 export class TitleWidget {
-  constructor(ContainerDivision) {
-    if (!(ContainerDivision instanceof HTMLDivElement)) {
+  constructor(ContainerDivision, LogoURL) {
+    if (
+      !(ContainerDivision instanceof HTMLDivElement) ||
+      typeof LogoURL != "string"
+    ) {
       throw TypeError(
         "Invalid container element. Container must be a <div> element.",
       );
@@ -55,6 +58,17 @@ export class TitleWidget {
     this.GoToGithub.classList.add("menu-element");
     this.GoToGithub.textContent = "Go to Github page of this project";
     this.GoToGithub.href = "https://github.com/fairy-stockfish/fairyground";
+    this.LogoBanner = document.createElement("a");
+    this.LogoBanner.classList.add("menu-banner");
+    this.LogoBanner.href = "https://github.com/fairy-stockfish/Fairy-Stockfish";
+    this.Logo = document.createElement("div");
+    this.Logo.classList.add("logo");
+    this.Logo.style.backgroundImage = LogoURL;
+    this.BannerText = document.createElement("p");
+    this.BannerText.classList.add("banner-text");
+    this.BannerText.textContent = "Powered by Fairy-Stockfish";
+    this.LogoBanner.appendChild(this.Logo);
+    this.LogoBanner.appendChild(this.BannerText);
     this.Menu.appendChild(this.CopyFEN);
     this.Menu.appendChild(this.CopySFEN);
     this.Menu.appendChild(this.SavePGN);
@@ -66,6 +80,7 @@ export class TitleWidget {
     this.Menu.appendChild(document.createElement("hr"));
     // this.Menu.appendChild(this.GenerateNewLink);
     this.Menu.appendChild(this.GoToGithub);
+    this.Menu.appendChild(this.LogoBanner);
     this.Wrapper.appendChild(this.MenuButton);
     this.Wrapper.appendChild(this.TitleText);
     this.Wrapper.appendChild(this.FlipBoardButton);
@@ -133,22 +148,8 @@ export class TitleWidget {
       this.ShowMenu = false;
       this.Menu.style.display = "none";
     } else if (
-      this.CopyFEN.contains(event.target) ||
-      this.CopySFEN.contains(event.target) ||
-      this.SavePGN.contains(event.target) ||
-      this.OpenWithFairyground.contains(event.target) ||
-      this.OpenWithPychess.contains(event.target) ||
-      this.GenerateNewLink.contains(event.target) ||
-      this.GoToGithub.contains(event.target)
-    ) {
-      this.ShowMenu = false;
-      this.Menu.style.display = "none";
-    } else if (this.SaveINI && this.SaveINI.contains(event.target)) {
-      this.ShowMenu = false;
-      this.Menu.style.display = "none";
-    } else if (
-      this.GoToEventSite &&
-      this.GoToEventSite.contains(event.target)
+      event.target.closest(".menu-element") ||
+      event.target.closest(".menu-banner")
     ) {
       this.ShowMenu = false;
       this.Menu.style.display = "none";

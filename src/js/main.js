@@ -1102,6 +1102,84 @@ class GameTree {
     return game;
   }
 
+  ToStringifiedMoveTree(Notation) {
+    if (Notation == null) {
+      throw TypeError();
+    }
+    function get_game_state(board, move, notation, node, prev_node_id) {
+      if (
+        board == null ||
+        typeof move != "string" ||
+        notation == null ||
+        !(node instanceof moveutil.MoveTreeNode) ||
+        typeof prev_node_id != "number"
+      ) {
+        return null;
+      }
+      let result = [];
+      result.push(move);
+      console.log(board.moveStack());
+      if (move) {
+        board.pop();
+        result.push(board.sanMove(move, notation));
+        board.push(move);
+      } else {
+        result.push("");
+      }
+      result.push(board.fen());
+      result.push(board.turn() ? "0" : "1");
+      result.push(board.checkedPieces());
+      result.push(getBoardResult(board));
+      result.push(node.Move.TextBefore);
+      result.push(node.Move.TextAfter);
+      result.push(node.Move.Symbol.join(" "));
+      result.push(board.legalMoves());
+      result.push(`${prev_node_id}`);
+      console.log(result);
+      return result.join("\x03");
+    }
+    const headers = this.GetHeaders("?", "?");
+    if (ffish.capturesToHand(this.Variant)) {
+      headers.set("IsCapturesToHand", "1");
+    }
+    const header_items = [];
+    const tree_items = [];
+    let pointer;
+    let stack = [this.MoveTree.RootNode];
+    let nodes = [];
+    let tmpboard = new ffish.Board(this.Variant, this.OriginalFEN, this.Is960);
+    let prev_node_id;
+    let i = 0;
+    while (stack.length > 0) {
+      pointer = stack.pop();
+      prev_node_id = nodes.indexOf(pointer.PreviousNode);
+      nodes.push(pointer);
+      tmpboard.setFen(this.OriginalFEN);
+      tmpboard.pushMoves(this.GetMoveListOfMove(pointer));
+      tree_items.push(
+        get_game_state(
+          tmpboard,
+          pointer.Move.Move,
+          Notation,
+          pointer,
+          prev_node_id,
+        ),
+      );
+
+      for (i = pointer.NextNodes.length - 1; i >= 0; i--) {
+        stack.push(pointer.NextNodes[i]);
+      }
+
+      console.log(pointer.Move.Move);
+    }
+    console.log(tree_items);
+    console.log(nodes);
+    headers.forEach((value, key) => {
+      header_items.push(`${key}\x03${value}`);
+    });
+    return `${header_items.join("\x02")}\x01${tree_items.join("\x02")}`;
+  }
+
   ToPGNDiv(
     Notation,
     Mode = "flat",
@@ -7004,7 +7082,7 @@ const App = () => {
     const style = customtheme.Uint8ArrayToString(
       new Uint8Array(current_theme.ToStyleFile()),
     );
-    const pgn = `${gametree.GetHeaderString("?", "?")}\n${gametree.ToString(ffish.Notation.SAN, true)}`;
+    const pgn = `${gametree.GetHeaderString("?", "?")}\n\n${gametree.ToString(ffish.Notation.SAN, true)}`;
     const ini = variants_ini_handler.Get(gametree.Variant) || null;
     const orientation = board_orientation;
     const notation = dropdownNotationSystem.selectedIndex;
@@ -16445,7 +16523,7 @@ function highlightSymbolOnBoard(
       symbol_element = document.createElement("p");
       symbol_element.classList.add("symbol");
       symbol_element.classList.add(`nag-${nag}`);
-      symbol_element.textContent = moveutil.NumericAnnotationGlyphs[nag];
+      symbol_element.textContent = moveutil.NumericAnnotationGlyphs[nag] || "�";
       new_symbol_container.appendChild(symbol_element);
     }
   }
@@ -18520,6 +18598,7 @@ new Module().then((loadedModule) => {
               textImageGenerationProgress.textContent = "Ready.";
               setTimeout(() => {
                 URL.revokeObjectURL(url);
+                gif.abort();
               }, 100);
             });
             gif.on("progress", function (percentage) {
