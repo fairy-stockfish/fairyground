@@ -661,6 +661,9 @@ export class ChessgroundWidget {
     this.PocketBottomDivision.setAttribute("style", pocketdivattr);
     this.ContainerWidth = ContainerWidth;
     this.ContainerHeight = ContainerHeight;
+    setTimeout(() => {
+      this.ShowSymbol(this.SymbolText, this.SymbolSquare);
+    }, 10);
   }
 
   FlashMessage(Message) {
@@ -774,12 +777,7 @@ export class ChessgroundWidget {
       moveturns.push(note[0] == "0");
       colors.push(color);
       notepositions.push("TopRight");
-      note = note.substring(2);
-      if (note.match(/[a-z][0-9]+/g).length == 1) {
-        moves.push("@" + note);
-      } else {
-        moves.push(note);
-      }
+      moves.push(note.substring(2));
     }
     highlightMoveOnBoard(
       moveturns,

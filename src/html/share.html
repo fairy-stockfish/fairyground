@@ -120,6 +120,24 @@
         <h2 class="bg-highlight">Share Portable HTML File</h2>
         <pre class="bg-highlight">
 Click the button below to save the whole game into a standalone HTML file that others can open directly with no extra dependency or network required:</pre>
+        <label
+          class="toggle"
+          title="When checked, visitors of the portable HTML can save INI file of the definition of this variant (except built-in variants). Otherwise the INI won't be inserted into the HTML and viewers cannot save it.&#10;Note: Disabling this will also prevent visitors from accessing playable board."
+        >
+          <input type="checkbox" id="allow-save-ini" class="box" />
+          <span class="bg-highlight"
+            >Allow visitors to save INI of the variant (if present)</span
+          >
+        </label>
+        <label
+          class="toggle"
+          title="When checked, visitors of the portable HTML can save PGN file of this game. Otherwise the PGN won't be inserted into the HTML and viewers cannot save it.&#10;Note: Disabling this will also prevent visitors from accessing playable board."
+        >
+          <input type="checkbox" id="allow-save-pgn" class="box" />
+          <span class="bg-highlight"
+            >Allow visitors to save PGN of this game</span
+          >
+        </label>
         <button id="download-portable" type="button">
           Loading, please wait...
         </button>

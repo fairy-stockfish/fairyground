@@ -115,19 +115,20 @@ function getFileFromServer(url, doneCallback, errorCallback) {
     });
 }
 
+async function ToDataURL(url, mime = "") {
+  try {
+    const res = await fetch(url);
+    const blob = await res.blob();
+    return `data:${mime || blob.type || "unknown"};base64,${btoa(mapfile.Uint8ArrayToString(new Uint8Array(await blob.arrayBuffer())))}`;
+  } catch (e) {
+    console.warn(`Warning: Failed to fetch: ${url}\n${e}`);
+    return null;
+  }
+}
+
 function GenerateCSSForceDataURL(CSSTokens, OnFinishedCallback) {
   if (typeof CSSTokens != "string" || typeof OnFinishedCallback != "function") {
     throw TypeError();
-  }
-  async function to_data_url(url) {
-    try {
-      const res = await fetch(url);
-      const blob = await res.blob();
-      return `data:${blob.type || "unknown"};base64,${btoa(mapfile.Uint8ArrayToString(new Uint8Array(await blob.arrayBuffer())))}`;
-    } catch (e) {
-      console.warn(`Warning: Failed to fetch: ${url}\n${e}`);
-      return null;
-    }
   }
   const style = CSSTokens.split("\x01");
   const total_count = style.length;
@@ -145,7 +146,7 @@ function GenerateCSSForceDataURL(CSSTokens, OnFinishedCallback) {
     item = style[i].split("\x02");
     if (item[0]) {
       let query_selector = item[0];
-      to_data_url(item[1]).then((data_url) => {
+      ToDataURL(item[1]).then((data_url) => {
         if (data_url) {
           css.push(`${query_selector}{background-image:url("${data_url}")}`);
         }
@@ -160,14 +161,22 @@ function GenerateCSSForceDataURL(CSSTokens, OnFinishedCallback) {
 
 function GeneratePortableHTML(
   BroadcastData,
+  AppIconDataURL,
+  FontAwesomeDataURL,
   AnalysisBoardURL,
   CSSText,
+  CanSaveINI,
+  CanSavePGN,
   OnFinishedCallback,
 ) {
   if (
     typeof BroadcastData != "object" ||
+    typeof AppIconDataURL != "string" ||
+    typeof FontAwesomeDataURL != "string" ||
     typeof AnalysisBoardURL != "string" ||
     typeof CSSText != "string" ||
+    typeof CanSaveINI != "boolean" ||
+    typeof CanSavePGN != "boolean" ||
     typeof OnFinishedCallback != "function"
   ) {
     throw TypeError();
@@ -187,9 +196,10 @@ function GeneratePortableHTML(
       throw TypeError();
     }
   }
+  const can_goto_analysis_url = CanSaveINI && CanSavePGN;
   const css = to_literal(CSSText);
-  const pgn = to_literal(BroadcastData.pgn);
-  const ini = to_literal(BroadcastData.ini);
+  const pgn = CanSavePGN ? to_literal(BroadcastData.pgn) : "null";
+  const ini = CanSaveINI ? to_literal(BroadcastData.ini) : "null";
   const orientation = to_literal(BroadcastData.orientation == "white" ? 0 : 1);
   const coordinate = to_literal(BroadcastData.coordinate);
   const move_list_style = to_literal(
@@ -199,7 +209,11 @@ function GeneratePortableHTML(
     CompressCurrentMove(BroadcastData.current_move),
   );
   const stringified_tree = to_literal(BroadcastData.stringified_tree);
-  const analysis_url = to_literal(AnalysisBoardURL);
+  const analysis_url = can_goto_analysis_url
+    ? to_literal(AnalysisBoardURL)
+    : "null";
+  const app_icon_data_url = to_literal(AppIconDataURL);
+  const font_awesome_data_url = FontAwesomeDataURL;
   function generate(html_text, js_text) {
     // On some browsers, String.replace is having problems with some special patterns for unknown reason.
     // We use our own implementation instead.
@@ -229,6 +243,7 @@ function GeneratePortableHTML(
         "MACRO_EXPANDS_TO_STRINGIFIED_MOVETREE",
         stringified_tree,
       );
+      js = replace(js, "MACRO_EXPANDS_TO_APP_ICON", app_icon_data_url);
       js = replace(js, "MACRO_EXPANDS_TO_PGN", pgn);
       js = replace(js, "MACRO_EXPANDS_TO_INI", ini);
       js = replace(js, "MACRO_EXPANDS_TO_CSS", css);
@@ -237,7 +252,13 @@ function GeneratePortableHTML(
       js = replace(js, "MACRO_EXPANDS_TO_CURRENT_MOVE", current_move);
       js = replace(js, "MACRO_EXPANDS_TO_ORIENTATION", orientation);
       js = replace(js, "MACRO_EXPANDS_TO_MOVE_HISTORY_STYLE", move_list_style);
-      let html = replace(html_text, "MACRO_EXPANDS_TO_BUNDLE_PORTABLE_JS", js);
+      let html = html_text;
+      html = replace(
+        html,
+        "MACRO_EXPANDS_TO_FONT_AWESOME_WOFF2",
+        font_awesome_data_url,
+      );
+      html = replace(html, "MACRO_EXPANDS_TO_BUNDLE_PORTABLE_JS", js);
       OnFinishedCallback(html);
     } else {
       OnFinishedCallback(null);
@@ -284,25 +305,57 @@ function GeneratePortableHTML(
 
 var theme = null;
 var theme_css = null;
+var app_icon = null;
+var font_awesome_woff2 = null;
+var piece_board_css = null;
+var fetch_failed = false;
+var can_generate_portable_html = false;
 try {
   theme = localStorage.getItem("UserSelectedUITheme");
 } catch (e) {}
 if (!theme || !/^[A-Za-z0-9_-]+$/.test(theme)) {
   theme = "dark";
 }
+const enable_portable_html_generation = () => {
+  if (theme_css != null && app_icon && font_awesome_woff2 && piece_board_css) {
+    document.getElementById("download-portable").textContent =
+      "Save portable HTML";
+    can_generate_portable_html = true;
+  } else if (fetch_failed) {
+    document.getElementById("download-portable").textContent =
+      "Error: Cannot load components";
+  } else {
+    document.getElementById("download-portable").textContent =
+      "Loading, please wait...";
+  }
+};
 getFileFromServer(
   `./assets/theme-ui-${theme}.css`,
   (text) => {
     theme_css = text;
-    document.getElementById("download-portable").textContent =
-      "Save portable HTML";
+    enable_portable_html_generation();
   },
   () => {
     theme_css = "";
-    document.getElementById("download-portable").textContent =
-      "Save portable HTML";
+    enable_portable_html_generation();
   },
 );
+ToDataURL("./assets/images/app/logo.png").then((data_url) => {
+  if (data_url) {
+    app_icon = data_url;
+  } else {
+    fetch_failed = true;
+  }
+  enable_portable_html_generation();
+});
+ToDataURL("./assets/fonts/FontAwesome.woff2", "font/woff2").then((data_url) => {
+  if (data_url) {
+    font_awesome_woff2 = data_url;
+  } else {
+    fetch_failed = true;
+  }
+  enable_portable_html_generation();
+});
 
 if (typeof sessionStorage === "undefined") {
   GoToErrorPage(
@@ -377,29 +430,36 @@ if (window.location.hash == "") {
         document.getElementById("link-length-note").hidden = false;
       }
 
+      GenerateCSSForceDataURL(data.css_tokens, (css_text) => {
+        piece_board_css = css_text;
+        enable_portable_html_generation();
+      });
+
       document.getElementById("download-portable").onclick = (e) => {
-        if (theme_css == null) {
+        if (!can_generate_portable_html) {
           return;
         }
         e.target.textContent = "Generating file...";
-        GenerateCSSForceDataURL(data.css_tokens, (css_text) => {
-          GeneratePortableHTML(
-            data,
-            playable_link,
-            `${css_text}${theme_css}`,
-            (text) => {
-              if (typeof text == "string") {
-                DownloadFile(text, "game.html", "text/html");
-                e.target.textContent = "File saved";
-              } else {
-                e.target.textContent = "Error: Failed to generate HTML file";
-              }
-              setTimeout(() => {
-                e.target.textContent = "Save portable HTML";
-              }, 1500);
-            },
-          );
-        });
+        GeneratePortableHTML(
+          data,
+          app_icon,
+          font_awesome_woff2,
+          playable_link,
+          `${piece_board_css}${theme_css}`,
+          document.getElementById("allow-save-ini").checked,
+          document.getElementById("allow-save-pgn").checked,
+          (text) => {
+            if (typeof text == "string") {
+              DownloadFile(text, "game.html", "text/html");
+              e.target.textContent = "File saved";
+            } else {
+              e.target.textContent = "Error: Failed to generate HTML file";
+            }
+            setTimeout(() => {
+              e.target.textContent = "Save portable HTML";
+            }, 1500);
+          },
+        );
       };
 
       console.log(playable_link);

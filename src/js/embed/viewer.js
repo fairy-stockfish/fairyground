@@ -563,8 +563,9 @@ export class ViewerWidget {
               tokens[i].Node.AdditionalInformation.CurrentMoveSAN;
             currentmainmoveelement.Move1Element.classList.add("valid");
             if (
-              tokens[i].Move.TextAfter.includes("[%cal") ||
-              tokens[i].Move.TextAfter.includes("[%csl")
+              tokens[i].Move.TextAfter.includes("[%cal ") ||
+              tokens[i].Move.TextAfter.includes("[%csl ") ||
+              tokens[i].Move.TextAfter.includes("[%cml ")
             ) {
               currentmainmoveelement.Move1Element.classList.add("has-markers");
             }
@@ -587,8 +588,9 @@ export class ViewerWidget {
               tokens[i].Node.AdditionalInformation.CurrentMoveSAN;
             currentmainmoveelement.Move2Element.classList.add("valid");
             if (
-              tokens[i].Move.TextAfter.includes("[%cal") ||
-              tokens[i].Move.TextAfter.includes("[%csl")
+              tokens[i].Move.TextAfter.includes("[%cal ") ||
+              tokens[i].Move.TextAfter.includes("[%csl ") ||
+              tokens[i].Move.TextAfter.includes("[%cml ")
             ) {
               currentmainmoveelement.Move2Element.classList.add("has-markers");
             }

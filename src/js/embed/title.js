@@ -63,7 +63,7 @@ export class TitleWidget {
     this.LogoBanner.href = "https://github.com/fairy-stockfish/Fairy-Stockfish";
     this.Logo = document.createElement("div");
     this.Logo.classList.add("logo");
-    this.Logo.style.backgroundImage = `url("${LogoURL}")`;
+    this.Logo.style.backgroundImage = LogoURL ? `url("${LogoURL}")` : "";
     this.BannerText = document.createElement("p");
     this.BannerText.classList.add("banner-text");
     this.BannerText.textContent = "Powered by Fairy-Stockfish";
@@ -184,6 +184,11 @@ export class TitleWidget {
     this.SavePGN.onclick = Callback;
   }
 
+  HideSavePGNOption() {
+    this.Menu.removeChild(this.SavePGN);
+    this.SavePGN = null;
+  }
+
   SetSaveINICallback(Callback) {
     if (typeof Callback != "function") {
       throw TypeError();
@@ -231,18 +236,15 @@ export class TitleWidget {
   }
 
   SetAnalysisBoardURL(BoardURL) {
-    if (typeof BoardURL != "string") {
-      throw TypeError();
-    }
     try {
       const url = new URL(BoardURL);
-      if (url.protocol === "http:" || url.protocol === "https:") {
+      if (url.protocol == "http:" || url.protocol == "https:") {
         this.OpenWithFairyground.href = BoardURL;
       } else {
         this.Menu.removeChild(this.OpenWithFairyground);
         this.OpenWithFairyground = null;
       }
-    } catch (err) {
+    } catch {
       this.Menu.removeChild(this.OpenWithFairyground);
       this.OpenWithFairyground = null;
     }

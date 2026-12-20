@@ -225,13 +225,17 @@ export class FairyView {
         util.ConvertFENtoSFEN(this.ChessgroundWidget.FEN),
       );
     });
-    this.TitleWidget.SetSavePGNCallback(() => {
-      if (Config.PGN) {
-        util.DownloadFile(Config.PGN, "game.pgn", "text/plain");
-      } else {
-        window.alert("No PGN file loaded.");
-      }
-    });
+    if (Config.PGN) {
+      this.TitleWidget.SetSavePGNCallback(() => {
+        if (Config.PGN) {
+          util.DownloadFile(Config.PGN, "game.pgn", "text/plain");
+        } else {
+          window.alert("No PGN file loaded.");
+        }
+      });
+    } else {
+      this.TitleWidget.HideSavePGNOption();
+    }
     if (Config.VariantsIni) {
       this.TitleWidget.SetSaveINICallback(() => {
         util.DownloadFile(Config.VariantsIni, "variants.ini", "text/plain");
