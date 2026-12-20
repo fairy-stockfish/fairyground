@@ -795,14 +795,6 @@ export class ChessgroundWidget {
     if (moveutil.Symbols.includes(SymbolText) && DestinationSquare != "") {
       this.SymbolText = SymbolText;
       this.SymbolSquare = DestinationSquare;
-      console.log(
-        this.BoardDivision,
-        [`$${moveutil.Symbols.indexOf(SymbolText) + 1}`],
-        DestinationSquare,
-        this.BoardWidth,
-        this.BoardHeight,
-        this.ChessgroundInstance.state.orientation,
-      );
       highlightSymbolOnBoard(
         this.BoardDivision,
         [`$${moveutil.Symbols.indexOf(SymbolText) + 1}`],

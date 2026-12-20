@@ -1,3 +1,5 @@
+import * as colorutil from "../colorUtil.js";
+
 // Latin-1 only
 export var StringToUint8Array = function (str) {
   if (typeof str != "string") {
@@ -126,6 +128,42 @@ export var StyleFileToCSS = function (FileArrayBuffer) {
   if (!(FileArrayBuffer instanceof ArrayBuffer)) {
     throw TypeError();
   }
+  // Avoid DOM XSS attacks
+  function sanitize(url) {
+    if (typeof url != "string") {
+      return null;
+    }
+    let actual_url = "";
+    if (url.startsWith("./")) {
+      let path = window.location.pathname.split("/");
+      path.pop();
+      actual_url = url.replace(
+        "./",
+        `${window.location.origin}${path.join("/")}/`,
+      );
+    } else {
+      actual_url = url;
+    }
+    try {
+      let url_object = new URL(actual_url);
+      if (
+        url_object.protocol != "http:" &&
+        url_object.protocol != "https:" &&
+        url_object.protocol != "data:"
+      ) {
+        return null;
+      }
+      actual_url = url_object.href;
+    } catch {
+      return null;
+    }
+    return actual_url
+      .replace(/[\u0000-\u001f\u007f]/g, "")
+      .replace(/\\/g, "\\\\")
+      .replace(/"/g, '\\"');
+  }
+  // Avoid DOM XSS attacks
+  const piece_id_syntax_checker = new RegExp("^(w|b)(\\*|\\+?[A-Za-z])$");
   const map = ArrayBufferToMap(FileArrayBuffer);
   if (!map) {
     return null;
@@ -134,25 +172,33 @@ export var StyleFileToCSS = function (FileArrayBuffer) {
   let query_selector;
   map.forEach((value, key) => {
     if (key == "light") {
-      css.push(`.userdefinedboard{--light-square-color:${value}}`);
+      css.push(
+        `.userdefinedboard{--light-square-color:${colorutil.CSSColorToHex(value)}}`,
+      );
     } else if (key == "dark") {
-      css.push(`.userdefinedboard{--dark-square-color:${value}}`);
+      css.push(
+        `.userdefinedboard{--dark-square-color:${colorutil.CSSColorToHex(value)}}`,
+      );
     } else if (key == "aspect") {
-      css.push(`.userdefinedboard{--square-aspect-ratio:${value}}`);
+      css.push(
+        `.userdefinedboard{--square-aspect-ratio:${parseFloat(value) || 1}}`,
+      );
     } else if (key == "board") {
       css.push(
-        `.userdefinedboard cg-board::before{background-image:url("${FileStringToDataURL(value)}")}`,
+        `.userdefinedboard cg-board::before{background-image:url("${sanitize(FileStringToDataURL(value))}")}`,
       );
-    } else if (key.startsWith("w")) {
-      query_selector = PieceIDToChessgroundCSSSelector(key.slice(1), "white");
-      css.push(
-        `${query_selector}{background-image:url("${FileStringToDataURL(value)}")}`,
-      );
-    } else if (key.startsWith("b")) {
-      query_selector = PieceIDToChessgroundCSSSelector(key.slice(1), "black");
-      css.push(
-        `${query_selector}{background-image:url("${FileStringToDataURL(value)}")}`,
-      );
+    } else if (piece_id_syntax_checker.test(key)) {
+      if (key.startsWith("w")) {
+        query_selector = PieceIDToChessgroundCSSSelector(key.slice(1), "white");
+        css.push(
+          `${query_selector}{background-image:url("${sanitize(FileStringToDataURL(value))}")}`,
+        );
+      } else if (key.startsWith("b")) {
+        query_selector = PieceIDToChessgroundCSSSelector(key.slice(1), "black");
+        css.push(
+          `${query_selector}{background-image:url("${sanitize(FileStringToDataURL(value))}")}`,
+        );
+      }
     }
   });
   return css.join("");

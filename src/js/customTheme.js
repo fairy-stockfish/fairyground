@@ -546,6 +546,42 @@ export class CustomTheme {
     if (!(FileArrayBuffer instanceof ArrayBuffer)) {
       throw TypeError();
     }
+    // Avoid DOM XSS attacks
+    function sanitize(url) {
+      if (typeof url != "string") {
+        return null;
+      }
+      let actual_url = "";
+      if (url.startsWith("./")) {
+        let path = window.location.pathname.split("/");
+        path.pop();
+        actual_url = url.replace(
+          "./",
+          `${window.location.origin}${path.join("/")}/`,
+        );
+      } else {
+        actual_url = url;
+      }
+      try {
+        let url_object = new URL(actual_url);
+        if (
+          url_object.protocol != "http:" &&
+          url_object.protocol != "https:" &&
+          url_object.protocol != "data:"
+        ) {
+          return null;
+        }
+        actual_url = url_object.href;
+      } catch {
+        return null;
+      }
+      return actual_url
+        .replace(/[\u0000-\u001f\u007f]/g, "")
+        .replace(/\\/g, "\\\\")
+        .replace(/"/g, '\\"');
+    }
+    // Avoid DOM XSS attacks
+    const piece_id_syntax_checker = new RegExp("^(w|b)(\\*|\\+?[A-Za-z])$");
     const map = ArrayBufferToMap(FileArrayBuffer);
     if (!map) {
       return false;
@@ -553,23 +589,25 @@ export class CustomTheme {
     this.ClearAll();
     map.forEach((value, key) => {
       if (key == "light") {
-        this.LightSquareColor = value;
+        this.LightSquareColor = colorutil.CSSColorToHex(value);
       } else if (key == "dark") {
-        this.DarkSquareColor = value;
+        this.DarkSquareColor = colorutil.CSSColorToHex(value);
       } else if (key == "aspect") {
         this.SquareAspectRatio = parseFloat(value) || 0;
       } else if (key == "board") {
-        this.BoardImageURL = FileStringToDataURL(value);
-      } else if (key.startsWith("w")) {
-        this.PieceImageURLsWhiteOrientation.set(
-          key.substring(1),
-          FileStringToDataURL(value),
-        );
-      } else if (key.startsWith("b")) {
-        this.PieceImageURLsBlackOrientation.set(
-          key.substring(1),
-          FileStringToDataURL(value),
-        );
+        this.BoardImageURL = sanitize(FileStringToDataURL(value));
+      } else if (piece_id_syntax_checker.test(key)) {
+        if (key.startsWith("w")) {
+          this.PieceImageURLsWhiteOrientation.set(
+            key.slice(1),
+            sanitize(FileStringToDataURL(value)) ?? "",
+          );
+        } else if (key.startsWith("b")) {
+          this.PieceImageURLsBlackOrientation.set(
+            key.slice(1),
+            sanitize(FileStringToDataURL(value)) ?? "",
+          );
+        }
       }
     });
     return true;
