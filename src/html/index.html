@@ -71,35 +71,10 @@
     <div id="root"></div>
     <div id="pagebackground" class="pagebackground"></div>
     <div id="pagebackgroundcanvas" class="pagebackgroundcanvas"></div>
-    <script>
-      //Fairyground namespace for variable/function definition transfer
-      window.fairyground = { super: window };
-      //Progressive web app: install prompt and offline service worker
-      window.fairygroundInstallPrompt = null;
-      window.addEventListener("beforeinstallprompt", (event) => {
-        event.preventDefault();
-        window.fairygroundInstallPrompt = event;
-        if (window.m) {
-          window.m.redraw();
-        }
-      });
-      if ("serviceWorker" in navigator && location.protocol === "https:") {
-        window.addEventListener("load", () => {
-          navigator.serviceWorker.register("./sw.js").catch((err) => {
-            console.warn("Service worker registration failed:", err);
-          });
-        });
-      }
-    </script>
 
     <!-- Javascript -->
 
     <script src="./lib/stockfish.js"></script>
-    <script>
-      if (Stockfish) {
-        window.FairyStockfish = Stockfish;
-      }
-    </script>
     <script src="gif.js"></script>
     <script src="bundle.js"></script>
   </body>

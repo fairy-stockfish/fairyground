@@ -8,6 +8,9 @@
 /share*
   Content-Security-Policy: frame-ancestors 'none';
 
+/resources*
+  Content-Security-Policy: frame-ancestors 'none';
+
 /embed*
   ! Cross-Origin-Embedder-Policy
   Cross-Origin-Embedder-Policy: credentialless

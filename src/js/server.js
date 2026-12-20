@@ -10,6 +10,8 @@ const JSONSplitterMatcher = new RegExp("(?<=\\:|\\;|\\,)", "g");
 const OutputDirectory = "/public";
 const OutputDirectoryRoot = `${OutputDirectory}/`;
 const IndexHtmlPath = `${OutputDirectory}/index.html`;
+const ShareHtmlPath = `${OutputDirectory}/share.html`;
+const ResourcesHtmlPath = `${OutputDirectory}/resources.html`;
 const EmbedHtmlPath = `${OutputDirectory}/embed.html`;
 
 let port = 5015;
@@ -127,7 +129,11 @@ app.use(function (req, res, next) {
                   );
               } else {
                 res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
-                if (req.path.startsWith(IndexHtmlPath)) {
+                if (
+                  req.path.startsWith(IndexHtmlPath) ||
+                  req.path.startsWith(ShareHtmlPath) ||
+                  req.path.startsWith(ResourcesHtmlPath)
+                ) {
                   res.setHeader("Cross-Origin-Embedder-Policy", "require-corp");
                   res.setHeader(
                     "Content-Security-Policy",

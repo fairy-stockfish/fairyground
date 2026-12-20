@@ -23,6 +23,23 @@ import * as lzmalib from "./lzma_d.js";
 import * as fge from "./binaryEngine.js";
 import * as fgs from "./savedGames.js";
 
+//Fairyground namespace for variable/function definition transfer
+window.fairyground = { super: window };
+//Progressive web app: install prompt and offline service worker
+window.fairygroundInstallPrompt = null;
+window.addEventListener("beforeinstallprompt", (event) => {
+  event.preventDefault();
+  window.fairygroundInstallPrompt = event;
+  m.redraw();
+});
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch((err) => {
+      console.warn("Service worker registration failed:", err);
+    });
+  });
+}
+
 // Since fairyground does not have a backend, we use hash instead of query to store data in URL to bypass 2KB URL length limitation of web servers and CDNs
 function ParseFakeQuery() {
   // Compatibility with previous version, queries will be kept
@@ -52,13 +69,13 @@ function GoToErrorPage(Title, Description) {
 }
 
 // From <script src="./lib/stockfish.js"></script> in index.html
-if (typeof window.FairyStockfish == "undefined") {
+if (typeof window.Stockfish == "undefined") {
   GoToErrorPage(
     "Fairy-Stockfish Error",
     "Cannot initialize Fairy-Stockfish WebAssembly.",
   );
 }
-const FairyStockfish = window.FairyStockfish;
+const FairyStockfish = window.Stockfish;
 window.m = m;
 
 //
@@ -4865,7 +4882,7 @@ const App = () => {
       );
       // A side without a clock but with a search limit (depth,
       // nodes, time per move) uses that limit instead.
-      const limitedside = $("#label-stm").innerHTML;
+      const limitedside = $("#label-stm").textContent;
       const limitargs = sideLimitArgs(limitedside);
       if (
         limitargs != "" &&
@@ -4875,7 +4892,7 @@ const App = () => {
         args = limitargs;
       }
     } else {
-      const limitargs = sideLimitArgs($("#label-stm").innerHTML);
+      const limitargs = sideLimitArgs($("#label-stm").textContent);
       if (limitargs != "") {
         args += limitargs;
       }
@@ -17165,7 +17182,7 @@ new Module().then((loadedModule) => {
 
     initializeThemes.click();
 
-    positionInformation.innerHTML = "";
+    positionInformation.textContent = "";
     UpdateVariantsPositionTypeDropdown();
     UpdateVariantsPositionNameDropdown();
     pvinfo.innerHTML = "";
@@ -17882,7 +17899,7 @@ new Module().then((loadedModule) => {
       buttonSetFen.click();
     }
     UpdateVariantsPositionNameDropdown();
-    positionInformation.innerHTML = "";
+    positionInformation.textContent = "";
   };
 
   dropdownPositionVariantName.onchange = function () {
@@ -17901,20 +17918,20 @@ new Module().then((loadedModule) => {
             dropdownPositionVariantName.value,
           );
           textFen.value = game.FEN;
-          positionInformation.innerHTML = game.Description;
+          positionInformation.textContent = game.Description;
           textMoves.value = game.Moves;
           pSetFen.click();
         } else {
           dropdownPositionVariantName.selectedIndex = -1;
-          positionInformation.innerHTML = "";
+          positionInformation.textContent = "";
         }
       } else {
         dropdownPositionVariantName.selectedIndex = -1;
-        positionInformation.innerHTML = "";
+        positionInformation.textContent = "";
       }
     } else {
       dropdownPositionVariantName.selectedIndex = -1;
-      positionInformation.innerHTML = "";
+      positionInformation.textContent = "";
     }
     recordedmultipv = 1;
   };
@@ -17933,7 +17950,7 @@ new Module().then((loadedModule) => {
         "\\" +
         dropdownPositionVariantName.value +
         ":\n" +
-        positionInformation.innerHTML,
+        positionInformation.textContent,
     );
   };
 
