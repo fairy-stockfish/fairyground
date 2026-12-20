@@ -6366,6 +6366,10 @@
             return;
           }
           document.getElementById("setpos").click();
+          if (analysis_mode) {
+            // Set position already restarts the analysis
+            return;
+          }
           window.setTimeout(() => {
             go(false, false);
           }, 10);
@@ -8433,8 +8437,11 @@
                           fge.analysis_engine.NewGame();
                         }
                         play_move = false;
+                        // Keep analysing when the position changes, e.g. when
+                        // navigating through the moves
+                        const restart_analysis = analysis_mode;
                         window.setTimeout(() => {
-                          setFen(true, false);
+                          setFen(true, restart_analysis);
                         }, 10);
                       },
                     },
