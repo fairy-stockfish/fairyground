@@ -4,6 +4,7 @@ const ZIP = require("jszip");
 const m = require("mithril");
 import * as util from "chessgroundx/util";
 import * as pocketutil from "chessgroundx/pocket";
+import { icon } from "./icon.js";
 import * as moveutil from "./move.js";
 import * as pgnutil from "./pgn.js";
 import * as imageutil from "./image.js";
@@ -16,7 +17,9 @@ import * as analysisutil from "./analysisUtil.js";
 import * as autoanalysis from "./automaticAnalysis.js";
 import * as customtheme from "./customTheme.js";
 import * as mapfile from "./mapFile.js";
+import * as headereditor from "./headerEditor.js";
 import * as soundthemes from "./soundThemes.js";
+// import * as playercolor from "./playerColor.js";
 import * as variantinihandler from "./variantIniHandler.js";
 import * as symboleditor from "./symbolEditor.js";
 import * as lzmalib from "./lzma_d.js";
@@ -283,6 +286,7 @@ let auto_analysis_handler = new autoanalysis.AutomaticAnalysisHandler(
   () => {},
 );
 let variants_ini_handler = new variantinihandler.VariantIniHandler();
+// let player_color_manager = new playercolor.PlayerColorHandler();
 let ffishnotationobjects = null;
 var PositionVariantsDirectory = new Map();
 // Read access for the UI (variant picker): Map<positiontype, Map<name, game>>
@@ -334,7 +338,9 @@ class GameTree {
     this.CurrentMove = this.MoveTree.RootNode;
     this.HistoryStack = [];
     this.CurrentHistory = -1;
-    this.GameHeaders = new Map();
+    this.GameHeaders = new Map(
+      headereditor.InitialHeaders.map((key) => [key, ""]),
+    );
   }
 
   destructor() {}
@@ -810,8 +816,8 @@ class GameTree {
     if (
       typeof GameEvent != "string" ||
       typeof Site != "string" ||
-      !(GameDate instanceof Date) ||
-      typeof Round != "number" ||
+      typeof GameDate != "string" ||
+      typeof Round != "string" ||
       typeof WhiteName != "string" ||
       typeof BlackName != "string"
     ) {
@@ -819,13 +825,24 @@ class GameTree {
     }
     this.GameHeaders.set("Event", GameEvent);
     this.GameHeaders.set("Site", Site);
-    this.GameHeaders.set("Round", Round > 0 ? String(Round) : "1");
-    this.GameHeaders.set(
-      "Date",
-      `${GameDate.getFullYear()}.${GameDate.getMonth() + 1}.${GameDate.getDate()}`,
-    );
+    this.GameHeaders.set("Round", Round);
+    this.GameHeaders.set("Date", GameDate);
     this.GameHeaders.set("White", WhiteName);
     this.GameHeaders.set("Black", BlackName);
+  }
+
+  SetHeadersFromMap(HeadersMap) {
+    if (!(HeadersMap instanceof Map)) {
+      throw TypeError();
+    }
+    this.GameHeaders.clear();
+    HeadersMap.forEach((value, key) => {
+      if (typeof key == "string" && typeof value == "string") {
+        if (!headereditor.ReservedHeaders.has(key)) {
+          this.GameHeaders.set(key, value);
+        }
+      }
+    });
   }
 
   GetHeaders(FallbackWhiteName, FallbackBlackName) {
@@ -866,10 +883,15 @@ class GameTree {
             termination = terminationstr[1];
           }
         }
+      } else {
+        termination = "unterminated";
       }
     } else {
       termination = "normal";
     }
+    this.GameHeaders.forEach((value, key) => {
+      result.set(key, value);
+    });
     result.set(
       "Event",
       this.GameHeaders.get("Event") || "Fairy-Stockfish playground game",
@@ -888,11 +910,6 @@ class GameTree {
     result.set("SetUp", "1");
     result.set("Variant", this.Is960 ? this.Variant + "960" : this.Variant);
     result.set("Termination", termination);
-    this.GameHeaders.forEach((value, key) => {
-      if (!result.has(key)) {
-        result.set(key, value);
-      }
-    });
     tmpboard.delete();
     return result;
   }
@@ -1116,6 +1133,7 @@ class GameTree {
       headers.get("Termination"),
       this.Is960,
     );
+    game.PGNHeaders = headers;
     game.PGNString = this.ToString(ffish.Notation.SAN, true);
     return game;
   }
@@ -7209,7 +7227,7 @@ const App = () => {
           result,
           termination,
         ].join("\x02");
-        const set_pgn_string = `${fen}\x01\x01${pgn_object.moves}\x01${headers}`;
+        const set_pgn_string = `${fen}\x01\x01${pgn_object.moves}`;
         if (
           !allvariants.includes(variant_id) ||
           !ffish.variants().split(" ").includes(variant_id)
@@ -7226,7 +7244,12 @@ const App = () => {
         selectVariant(variant_id, is960);
         setTimeout(() => {
           setPgnString.dispatchEvent(
-            new CustomEvent("setpos", { detail: set_pgn_string }),
+            new CustomEvent("setpos", {
+              detail: {
+                base_information: set_pgn_string,
+                headers: pgn_object.headers,
+              },
+            }),
           );
           if (css) {
             loadCustomStyleFile(css);
@@ -7235,109 +7258,6 @@ const App = () => {
         }, 200);
       }
     }
-  };
-
-  const ICONS = {
-    first: "M19 20 9 12l10-8v16zM5 19V5",
-    prev: "m15 18-6-6 6-6",
-    next: "m9 18 6-6-6-6",
-    last: "m5 4 10 8-10 8V4zM19 5v14",
-    current:
-      "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4z",
-    goto: "M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3",
-    flip: "M3 12a9 9 0 0 1 15.5-6.3L21 8M21 3v5h-5M21 12a9 9 0 0 1-15.5 6.3L3 16M3 21v-5h5",
-    undo: "M3 7v6h6M3 13a9 9 0 1 0 3-6.7L3 9",
-    gear: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z",
-    moon: "M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z",
-    edit: "M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7M18.5 2.5a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z",
-    move: "M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20",
-    check: "m20 6-11 11-5-5",
-    copy: "M20 9h-9a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2zM5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1",
-    arrowup: "M12 19V5M5 12l7-7 7 7",
-    chevronsup: "m17 11-5-5-5 5M17 18l-5-5-5 5",
-    arrowupright: "M7 17 17 7M7 7h10v10",
-    crop: "M6 2v14a2 2 0 0 0 2 2h14M18 22V8a2 2 0 0 0-2-2H2",
-    lineonly: "M12 3v6M12 15v6M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
-    branchx:
-      "M6 3v12M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 9a9 9 0 0 1-9 9M14 15l6 6M20 15l-6 6",
-    branchcut:
-      "M6 3v12M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 9a9 9 0 0 1-9 9M13 13l7 7M20 13l-7 7",
-    commentx:
-      "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2zM9.5 7.5l5 5M14.5 7.5l-5 5",
-    commentclear:
-      "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2zM8 10l8 0M8 13h5",
-    commentbefore:
-      "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2zM10 7.5l-3 3 3 3M7 10.5h8",
-    commentafter:
-      "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2zM14 7.5l3 3-3 3M17 10.5H9",
-    collapse:
-      "M8 3v3a2 2 0 0 1-2 2H3M21 8h-3a2 2 0 0 1-2-2V3M3 16h3a2 2 0 0 1 2 2v3M16 21v-3a2 2 0 0 1 2-2h3",
-    eraser:
-      "m20 20-9 0M7.4 20 2.6 15.2a2 2 0 0 1 0-2.8L13.2 1.8a2 2 0 0 1 2.8 0l5.6 5.6a2 2 0 0 1 0 2.8L11.4 20",
-    doc: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M16 13H8M16 17H8M10 9H8",
-    eyeoff:
-      "M17.9 17.9A10 10 0 0 1 12 20c-7 0-11-8-11-8a18 18 0 0 1 5.1-6M9.9 4.2A9 9 0 0 1 12 4c7 0 11 8 11 8a18 18 0 0 1-2.2 3.2M14.1 14.1a3 3 0 1 1-4.2-4.2M1 1l22 22",
-    redo: "M21 7v6h-6M21 13a9 9 0 1 1-3-6.7L21 9",
-    save: "M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2zM17 21v-8H7v8M7 3v5h8",
-    image: "M3 5h18v14H3zM3 15l5-5 4 4 3-3 6 6M15 9h.01",
-    expand: "M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7",
-    flag: "M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1v12zM4 22v-7",
-    chev: "m6 9 6 6 6-6",
-    grid: "M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z",
-    github:
-      "M9 19c-5 1.5-5-2.5-7-3m14 6v-3.9a3.4 3.4 0 0 0-.9-2.6c3.1-.3 6.4-1.5 6.4-7A5.4 5.4 0 0 0 20 4.8 5 5 0 0 0 19.9 1s-1.2-.3-3.9 1.5a13.4 13.4 0 0 0-7 0C6.3.7 5.1 1 5.1 1A5 5 0 0 0 5 4.8a5.4 5.4 0 0 0-1.5 3.8c0 5.4 3.3 6.6 6.4 7a3.4 3.4 0 0 0-.9 2.6V22",
-    play: "m6 4 14 8-14 8V4z",
-    stop: "M6 6h12v12H6z",
-    plus: "M12 5v14M5 12h14",
-    x: "M18 6 6 18M6 6l12 12",
-    info: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 16v-4M12 8h.01",
-    book: "M4 19.5A2.5 2.5 0 0 1 6.5 17H20M4 19.5A2.5 2.5 0 0 0 6.5 22H20V2H6.5A2.5 2.5 0 0 0 4 4.5v15z",
-    list: "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01",
-    cpu: "M4 4h16v16H4zM9 9h6v6H9zM9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3",
-    sliders:
-      "M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6",
-    terminal: "m4 17 6-6-6-6M12 19h8",
-    code: "m16 18 6-6-6-6M8 6l-6 6 6 6",
-    star: "M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5-5.9-3.2-5.9 3.2 1.2-6.5-4.8-4.6 6.6-.9z",
-    wall: "M3 3h18v18H3zM3 9h18M3 15h18M9 9v6M15 3v6M15 15v6",
-    skip: "m5 4 10 8-10 8V4zM19 5v14",
-    user: "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z",
-    link: "M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7",
-    clock: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2",
-    target:
-      "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4z",
-    swap: "M17 1l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 23l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3",
-    send: "m22 2-7 20-4-9-9-4 20-7z",
-    trash: "M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6",
-    upload: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12",
-    install: "M12 3v12M8 11l4 4 4-4M3 17v2a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-2",
-    dice: "m 7,4.5 a 3,3 0 0 0 -3,3 v 10 a 3,3 0 0 0 3,3 h 10 a 3,3 0 0 0 3,-3 v -10 a 3,3 0 0 0 -3,-3 z M 8,10 a 1.5,1.5 0 1 1 0,-3 1.5,1.5 0 0 1 0,3 m 8,0 a 1.5,1.5 0 1 1 0,-3 1.5,1.5 0 0 1 0,3 m 1.5,6.5 a 1.5,1.5 0 1 1 -3,0 1.5,1.5 0 0 1 3,0 M 8,18 a 1.5,1.5 0 1 1 0,-3 1.5,1.5 0 0 1 0,3",
-    diamond:
-      "m 10.95097,4.435 c 0.58,-0.58 1.52,-0.58 2.1,0 l 6.515,6.516 c 0.58,0.58 0.58,1.519 0,2.098 l -6.515,6.516 c -0.58,0.58 -1.519,0.58 -2.098,0 L 4.4359698,13.05 a 1.48,1.48 0 0 1 0,-2.098 z",
-    border:
-      "M 4,4 H 20 V 20 H 4 Z m 1,1 v 6.5 h 6.5 V 5 Z m 7.5,0 v 6.5 H 19 V 5 Z M 19,12.5 H 12.5 V 19 H 19 Z M 11.5,19 V 12.5 H 5 V 19 Z",
-    share:
-      "m 15.125,2 a 0.625,0.625 0 0 0 0,1.25 h 4.741211 L 9.6831055,13.433105 a 0.6257895,0.6257895 0 0 0 0.8837885,0.88379 L 20.75,4.133789 V 8.875 a 0.625,0.625 0 0 0 1.25,0 V 2.625 A 0.625,0.625 0 0 0 21.375,2 Z M 3.875,5.75 A 1.875,1.875 0 0 0 2,7.625 v 12.5 A 1.875,1.875 0 0 0 3.875,22 h 12.5 a 1.875,1.875 0 0 0 1.875,-1.875 v -8.295898 a 0.625,0.625 0 0 0 -1.25,0 V 20.125 A 0.625,0.625 0 0 1 16.375,20.75 H 3.875 A 0.625,0.625 0 0 1 3.25,20.125 V 7.625 A 0.625,0.625 0 0 1 3.875,7 h 8.295899 a 0.625,0.625 0 0 0 0.625,-0.625 0.625,0.625 0 0 0 -0.625,-0.625 z",
-    busy: "M 3.001277,2.7142857 A 0.71428576,0.71428576 0 0 1 3.7155623,2 H 19.429847 a 0.71428576,0.71428576 0 0 1 0,1.4285715 h -1.428576 v 1.4285712 a 6.4285714,6.4285714 0 0 1 -3.652853,5.7999983 c -0.414288,0.198575 -0.632855,0.538573 -0.632855,0.84286 V 12.5 c 0,0.304283 0.220003,0.64429 0.632855,0.842856 a 6.4285714,6.4285714 0 0 1 3.652853,5.800002 v 1.428571 h 1.428576 a 0.71428614,0.71428614 0 0 1 0,1.42857 H 3.7155623 a 0.71428614,0.71428614 0 1 1 0,-1.42857 H 5.1441337 V 19.142858 A 6.4285714,6.4285714 0 0 1 8.7969906,13.342856 C 9.2112767,13.14429 9.429848,12.804283 9.429848,12.5 v -0.999999 c 0,-0.304287 -0.2200003,-0.644285 -0.6328574,-0.84286 A 6.4285714,6.4285714 0 0 1 5.1441337,4.8571427 V 3.4285715 H 3.7155623 A 0.71428576,0.71428576 0 0 1 3.001277,2.7142857 m 3.5714283,0.7142858 v 1.4285712 a 5,5 0 0 0 2.8414284,4.5114288 c 0.7614283,0.3657144 1.4442853,1.1299995 1.4442853,2.1299995 v 1.002856 c 0,1.000002 -0.682857,1.764284 -1.4442853,2.129998 a 5,5 0 0 0 -2.8414284,4.511433 v 1.428571 H 16.5727 v -1.428571 a 5,5 0 0 0 -2.841422,-4.511433 c -0.761432,-0.365714 -1.444287,-1.128566 -1.444287,-2.129998 v -1.002856 c 0,-1 0.682855,-1.7642851 1.444287,-2.1299995 A 5,5 0 0 0 16.5727,4.8571427 V 3.4285715 Z",
-  };
-
-  const icon = (name, size) => {
-    const s = size || 18;
-    return m(
-      "svg.icon",
-      {
-        width: s,
-        height: s,
-        viewBox: "0 0 24 24",
-        fill: "none",
-        stroke: "currentColor",
-        "stroke-width": 2,
-        "stroke-linecap": "round",
-        "stroke-linejoin": "round",
-        "aria-hidden": "true",
-      },
-      m("path", { d: ICONS[name] }),
-    );
   };
 
   const helpButton = (text) =>
@@ -12932,173 +12852,6 @@ const App = () => {
               "div.setting",
               {
                 title:
-                  "When checked, contents in move list panel are clickable instead of being plain text, and a mini board is shown which displays the position at that time when you click the move in the move list (PV line or move history). Meanwhile the PGN editing tools are shown in the Moves tab. Note that enabling this mode might make the page become slower.",
-              },
-              [
-                m(
-                  "span",
-
-                  "Move visualization & PGN tools",
-                ),
-                m("input[type=checkbox]#isadvpgnmode", {
-                  checked: advanced_pgn_mode,
-                  onclick: () => {
-                    advanced_pgn_mode = !advanced_pgn_mode;
-                    localStorage.setItem("AdvancedPGNMode", advanced_pgn_mode);
-                  },
-                }),
-              ],
-            ),
-            m("div.setting", { hidden: !advanced_pgn_mode }, [
-              m("span", "PGN: Display style"),
-              m(
-                "select#pgnstyle.sm",
-                {
-                  title: "Choose the display style of move list panel.",
-                  onchange: () => {
-                    localStorage.setItem(
-                      "PGNStyle",
-                      document.getElementById("pgnstyle").selectedIndex,
-                    );
-                  },
-                },
-                [
-                  m(
-                    "option",
-                    {
-                      value: "flat",
-                      title:
-                        "The layout is the same as plain text: From left to right, change line if no space left.",
-                    },
-                    "Flat",
-                  ),
-                  m(
-                    "option",
-                    {
-                      value: "grid",
-                      title:
-                        "Main line moves are put into grid layout, while variations moves are put into identation blocks with brackets removed.",
-                    },
-                    "Grid",
-                  ),
-                  m(
-                    "option",
-                    {
-                      value: "grid-bracket",
-                      title:
-                        "Main line moves are put into grid layout, while variations moves are still flat.",
-                    },
-                    "Grid (Brackets)",
-                  ),
-                  m(
-                    "option",
-                    {
-                      value: "grid-half",
-                      title:
-                        "Main line moves are put into grid layout, while variations moves are put into identation blocks with brackets removed. Half move per line, and move numbers are half move numbers.",
-                    },
-                    "Grid (Half moves)",
-                  ),
-                  m(
-                    "option",
-                    {
-                      value: "grid-half-bracket",
-                      title:
-                        "Main line moves are put into grid layout, while variations moves are still flat. Half move per line, and move numbers are half move numbers.",
-                    },
-                    "Grid (Half moves, Brackets)",
-                  ),
-                  m(
-                    "option",
-                    {
-                      value: "tree-flat",
-                      title:
-                        "Variation moves are put into identation blocks, and brackets are removed.",
-                    },
-                    "Flat (Tree)",
-                  ),
-                  m(
-                    "option",
-                    {
-                      value: "tree-grid",
-                      title:
-                        "Variation moves are also in grid layouts, and are put into identation blocks. Brackets are removed.",
-                    },
-                    "Grid (Tree)",
-                  ),
-                  m(
-                    "option",
-                    {
-                      value: "tree-grid-half",
-                      title:
-                        "Variation moves are also in grid layouts, and are put into identation blocks. Brackets are removed. Half move per line, and move numbers are half move numbers.",
-                    },
-                    "Grid (Half moves, Tree)",
-                  ),
-                ],
-              ),
-            ]),
-            m(
-              "div.setting",
-              {
-                title:
-                  "When checked, display header information (Event, site, ...) at the top of the move list panel.",
-                hidden: !advanced_pgn_mode,
-              },
-              [
-                m("span", "PGN: Show headers"),
-                m("input[type=checkbox]#pgnshowheaders", {
-                  checked: pgn_show_headers,
-                  onclick: () => {
-                    pgn_show_headers = !pgn_show_headers;
-                    localStorage.setItem("PGNShowHeaders", pgn_show_headers);
-                  },
-                }),
-              ],
-            ),
-            m(
-              "div.setting",
-              {
-                title:
-                  "When checked, display symbols (?, !, ...) of current move on the board.",
-                hidden: !advanced_pgn_mode,
-              },
-              [
-                m("span", "PGN: Show symbols"),
-                m("input[type=checkbox]#pgnshowsymbols", {
-                  checked: pgn_show_symbols,
-                  onclick: () => {
-                    pgn_show_symbols = !pgn_show_symbols;
-                    localStorage.setItem("PGNShowSymbols", pgn_show_symbols);
-                  },
-                }),
-              ],
-            ),
-            m(
-              "div.setting",
-              {
-                title:
-                  "When checked, display variation move selector at the bottom of move list panel if there are variation moves of current move.",
-                hidden: !advanced_pgn_mode,
-              },
-              [
-                m("span", "PGN: Show variation moves"),
-                m("input[type=checkbox]#pgnshowvariationmoves", {
-                  checked: pgn_show_variation_moves,
-                  onclick: () => {
-                    pgn_show_variation_moves = !pgn_show_variation_moves;
-                    localStorage.setItem(
-                      "PGNShowVariationMoves",
-                      pgn_show_variation_moves,
-                    );
-                  },
-                }),
-              ],
-            ),
-            m(
-              "div.setting",
-              {
-                title:
                   "If you cannot make your move on the board, you can open this dialog to make the move.",
               },
               [
@@ -13109,30 +12862,6 @@ const App = () => {
                   onclick: () => {
                     select_move_dialog = !select_move_dialog;
                     localStorage.setItem("ShowMovesDialog", select_move_dialog);
-                  },
-                }),
-              ],
-            ),
-            m(
-              "div.setting",
-              {
-                title:
-                  "When checked, display evaluation history graph under move list panel.",
-              },
-              [
-                m("span", "Show evaluation history graph"),
-                m("input[type=checkbox]#showevalgraph", {
-                  checked: show_evaluation_history_graph,
-                  onclick: () => {
-                    show_evaluation_history_graph =
-                      !show_evaluation_history_graph;
-                    if (show_evaluation_history_graph) {
-                      setTimeout(DrawEvaluationHistoryGraph, 100);
-                    }
-                    localStorage.setItem(
-                      "ShowEvaluationHistoryGraph",
-                      show_evaluation_history_graph,
-                    );
                   },
                 }),
               ],
@@ -13154,6 +12883,203 @@ const App = () => {
                   },
                 },
                 "range",
+              ),
+            ]),
+          ]),
+        ]),
+
+        m("div.stack", [
+          m("div.subsection", [
+            m("span.sect", "Move list options"),
+            m("div", [
+              m(
+                "div.setting",
+                {
+                  title:
+                    "When checked, contents in move list panel are in hyper text (moves are clickable and contents like images will be rendered) instead of being plain text, and a mini board is shown which displays the position at that time when you click the move in the move list (PV line or move history). Meanwhile the PGN editing tools are shown in the Moves tab. Note that enabling this mode might make the page become slower.",
+                },
+                [
+                  m("span", "Hyper text move list & PGN tools"),
+                  m("input[type=checkbox]#isadvpgnmode", {
+                    checked: advanced_pgn_mode,
+                    onclick: () => {
+                      advanced_pgn_mode = !advanced_pgn_mode;
+                      localStorage.setItem(
+                        "AdvancedPGNMode",
+                        advanced_pgn_mode,
+                      );
+                    },
+                  }),
+                ],
+              ),
+              m("div.setting", { hidden: !advanced_pgn_mode }, [
+                m("span", "Display style"),
+                m(
+                  "select#pgnstyle.sm",
+                  {
+                    title: "Choose the display style of move list panel.",
+                    onchange: () => {
+                      localStorage.setItem(
+                        "PGNStyle",
+                        document.getElementById("pgnstyle").selectedIndex,
+                      );
+                    },
+                  },
+                  [
+                    m(
+                      "option",
+                      {
+                        value: "flat",
+                        title:
+                          "The layout is the same as plain text: From left to right, change line if no space left.",
+                      },
+                      "Flat",
+                    ),
+                    m(
+                      "option",
+                      {
+                        value: "grid",
+                        title:
+                          "Main line moves are put into grid layout, while variations moves are put into identation blocks with brackets removed.",
+                      },
+                      "Grid",
+                    ),
+                    m(
+                      "option",
+                      {
+                        value: "grid-bracket",
+                        title:
+                          "Main line moves are put into grid layout, while variations moves are still flat.",
+                      },
+                      "Grid (Brackets)",
+                    ),
+                    m(
+                      "option",
+                      {
+                        value: "grid-half",
+                        title:
+                          "Main line moves are put into grid layout, while variations moves are put into identation blocks with brackets removed. Half move per line, and move numbers are half move numbers.",
+                      },
+                      "Grid (Half moves)",
+                    ),
+                    m(
+                      "option",
+                      {
+                        value: "grid-half-bracket",
+                        title:
+                          "Main line moves are put into grid layout, while variations moves are still flat. Half move per line, and move numbers are half move numbers.",
+                      },
+                      "Grid (Half moves, Brackets)",
+                    ),
+                    m(
+                      "option",
+                      {
+                        value: "tree-flat",
+                        title:
+                          "Variation moves are put into identation blocks, and brackets are removed.",
+                      },
+                      "Flat (Tree)",
+                    ),
+                    m(
+                      "option",
+                      {
+                        value: "tree-grid",
+                        title:
+                          "Variation moves are also in grid layouts, and are put into identation blocks. Brackets are removed.",
+                      },
+                      "Grid (Tree)",
+                    ),
+                    m(
+                      "option",
+                      {
+                        value: "tree-grid-half",
+                        title:
+                          "Variation moves are also in grid layouts, and are put into identation blocks. Brackets are removed. Half move per line, and move numbers are half move numbers.",
+                      },
+                      "Grid (Half moves, Tree)",
+                    ),
+                  ],
+                ),
+              ]),
+              m(
+                "div.setting",
+                {
+                  title:
+                    "When checked, display header information (Event, site, ...) at the top of the move list panel.",
+                  hidden: !advanced_pgn_mode,
+                },
+                [
+                  m("span", "Show headers"),
+                  m("input[type=checkbox]#pgnshowheaders", {
+                    checked: pgn_show_headers,
+                    onclick: () => {
+                      pgn_show_headers = !pgn_show_headers;
+                      localStorage.setItem("PGNShowHeaders", pgn_show_headers);
+                    },
+                  }),
+                ],
+              ),
+              m(
+                "div.setting",
+                {
+                  title:
+                    "When checked, display symbols (?, !, ...) of current move on the board.",
+                },
+                [
+                  m("span", "Show symbols on board"),
+                  m("input[type=checkbox]#pgnshowsymbols", {
+                    checked: pgn_show_symbols,
+                    onclick: () => {
+                      pgn_show_symbols = !pgn_show_symbols;
+                      localStorage.setItem("PGNShowSymbols", pgn_show_symbols);
+                    },
+                  }),
+                ],
+              ),
+              m(
+                "div.setting",
+                {
+                  title:
+                    "When checked, display variation move selector at the bottom of move list panel if there are variation moves of current move.",
+                  hidden: !advanced_pgn_mode,
+                },
+                [
+                  m("span", "Show variation move selector"),
+                  m("input[type=checkbox]#pgnshowvariationmoves", {
+                    checked: pgn_show_variation_moves,
+                    onclick: () => {
+                      pgn_show_variation_moves = !pgn_show_variation_moves;
+                      localStorage.setItem(
+                        "PGNShowVariationMoves",
+                        pgn_show_variation_moves,
+                      );
+                    },
+                  }),
+                ],
+              ),
+              m(
+                "div.setting",
+                {
+                  title:
+                    "When checked, display evaluation history graph under move list panel.",
+                },
+                [
+                  m("span", "Show evaluation history graph"),
+                  m("input[type=checkbox]#showevalgraph", {
+                    checked: show_evaluation_history_graph,
+                    onclick: () => {
+                      show_evaluation_history_graph =
+                        !show_evaluation_history_graph;
+                      if (show_evaluation_history_graph) {
+                        setTimeout(DrawEvaluationHistoryGraph, 100);
+                      }
+                      localStorage.setItem(
+                        "ShowEvaluationHistoryGraph",
+                        show_evaluation_history_graph,
+                      );
+                    },
+                  }),
+                ],
               ),
             ]),
           ]),
@@ -13188,7 +13114,7 @@ const App = () => {
               ],
             ),
           ]),
-          ,
+
           m("span.sect", "Board options"),
           m("div#gamesettings", [
             m("div.field", [
@@ -13864,27 +13790,32 @@ const App = () => {
       ]),
       m("div#pgnheader.hidden.popup", [
         m("p.title", "PGN Headers"),
-        m("div#pgneventinput", [
-          m("p", "Event:"),
-          m("input[type=text]#pgnevent"),
-        ]),
-        m("div#pgnsiteinput", [m("p", "Site:"), m("input[type=text]#pgnsite")]),
-        m("div#pgnroundinput", [
-          m("p", "Round:"),
-          m("input[type=number]#pgnround", {
-            min: 1,
-            step: 1,
-          }),
-        ]),
-        m("div#pgndateinput", [m("p", "Date:"), m("input[type=date]#pgndate")]),
-        m("div#pgnwhitenameinput", [
-          m("p", "First player name:"),
-          m("input[type=text]#pgnwhitename"),
-        ]),
-        m("div#pgnblacknameinput", [
-          m("p", "Second player name:"),
-          m("input[type=text]#pgnblackname"),
-        ]),
+        m(
+          "p.hint",
+          `Note: The following header names are reserved headers which is set by the system and cannot be edited here: ${headereditor.ReservedHeadersNote}`,
+        ),
+        // m("div#pgneventinput", [
+        //   m("p", "Event:"),
+        //   m("input[type=text]#pgnevent"),
+        // ]),
+        // m("div#pgnsiteinput", [m("p", "Site:"), m("input[type=text]#pgnsite")]),
+        // m("div#pgnroundinput", [
+        //   m("p", "Round:"),
+        //   m("input[type=number]#pgnround", {
+        //     min: 1,
+        //     step: 1,
+        //   }),
+        // ]),
+        // m("div#pgndateinput", [m("p", "Date:"), m("input[type=date]#pgndate")]),
+        // m("div#pgnwhitenameinput", [
+        //   m("p", "First player name:"),
+        //   m("input[type=text]#pgnwhitename"),
+        // ]),
+        // m("div#pgnblacknameinput", [
+        //   m("p", "Second player name:"),
+        //   m("input[type=text]#pgnblackname"),
+        // ]),
+        m("div#pgnheader-list"),
         m("div#pgnheadercontrol.control-buttons", [
           m("button#pgnheadercancel.ghost", { type: "button" }, "Cancel"),
           m("button#pgnheadersave.primary", { type: "button" }, "Save"),
@@ -14331,12 +14262,13 @@ const textImageGenerationProgress = document.getElementById(
   "imagegenerationprogress",
 );
 const pgnHeader = document.getElementById("pgnheader");
-const inputPGNEvent = document.getElementById("pgnevent");
-const inputPGNSite = document.getElementById("pgnsite");
-const inputPGNRound = document.getElementById("pgnround");
-const inputPGNDate = document.getElementById("pgndate");
-const inputPGNWhiteName = document.getElementById("pgnwhitename");
-const inputPGNBlackName = document.getElementById("pgnblackname");
+const divPgnHeaderList = document.getElementById("pgnheader-list");
+// const inputPGNEvent = document.getElementById("pgnevent");
+// const inputPGNSite = document.getElementById("pgnsite");
+// const inputPGNRound = document.getElementById("pgnround");
+// const inputPGNDate = document.getElementById("pgndate");
+// const inputPGNWhiteName = document.getElementById("pgnwhitename");
+// const inputPGNBlackName = document.getElementById("pgnblackname");
 const dropdownPGNResult = document.getElementById("pgnresult");
 const dropdownPGNTermination = document.getElementById("pgntermination");
 const buttonPGNHeaderSave = document.getElementById("pgnheadersave");
@@ -14783,6 +14715,7 @@ let custom_themes = new customtheme.CustomThemeApp(
   themedetector,
 );
 let symbol_editor = new symboleditor.SymbolEditorApp(divPgnSymbolList);
+let header_editor = new headereditor.HeaderEditorApp(divPgnHeaderList);
 let current_theme = new customtheme.CustomTheme(themedetector);
 let sound_manager = new soundthemes.SoundThemeManager();
 sound_manager.Load(() => {
@@ -17266,34 +17199,36 @@ new Module().then((loadedModule) => {
   };
 
   buttonMoveTreeHeaders.onclick = function () {
-    let datestr = gametree.GameHeaders.get("Date");
+    // let datestr = gametree.GameHeaders.get("Date");
+    header_editor.FromHeaderMap(gametree.GameHeaders);
+    header_editor.Render();
     pgnHeader.classList.remove("hidden");
-    inputPGNEvent.value = gametree.GameHeaders.get("Event") ?? "";
-    inputPGNSite.value = gametree.GameHeaders.get("Site") ?? "";
-    inputPGNRound.value = gametree.GameHeaders.get("Round") ?? "1";
-    if (datestr) {
-      let date = datestr.split(".");
-      let year = parseInt(date[0]);
-      let month = parseInt(date[1]);
-      let day = parseInt(date[2]);
-      if (
-        isNaN(year) ||
-        isNaN(month) ||
-        isNaN(day) ||
-        year < 1 ||
-        month < 1 ||
-        month > 12 ||
-        day < 1 ||
-        day > 31
-      ) {
-        datestr = "";
-      } else {
-        datestr = `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-      }
-    }
-    inputPGNDate.value = datestr ?? "";
-    inputPGNWhiteName.value = gametree.GameHeaders.get("White") ?? "";
-    inputPGNBlackName.value = gametree.GameHeaders.get("Black") ?? "";
+    // inputPGNEvent.value = gametree.GameHeaders.get("Event") ?? "";
+    // inputPGNSite.value = gametree.GameHeaders.get("Site") ?? "";
+    // inputPGNRound.value = gametree.GameHeaders.get("Round") ?? "1";
+    // if (datestr) {
+    //   let date = datestr.split(".");
+    //   let year = parseInt(date[0]);
+    //   let month = parseInt(date[1]);
+    //   let day = parseInt(date[2]);
+    //   if (
+    //     isNaN(year) ||
+    //     isNaN(month) ||
+    //     isNaN(day) ||
+    //     year < 1 ||
+    //     month < 1 ||
+    //     month > 12 ||
+    //     day < 1 ||
+    //     day > 31
+    //   ) {
+    //     datestr = "";
+    //   } else {
+    //     datestr = `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    //   }
+    // }
+    // inputPGNDate.value = datestr ?? "";
+    // inputPGNWhiteName.value = gametree.GameHeaders.get("White") ?? "";
+    // inputPGNBlackName.value = gametree.GameHeaders.get("Black") ?? "";
   };
 
   buttonMoveTreeHideShow.onclick = function () {
@@ -17703,36 +17638,45 @@ new Module().then((loadedModule) => {
     if (!(event instanceof CustomEvent)) {
       return;
     }
-    let tokens = event.detail.split("\x01");
+    if (typeof event.detail != "object") {
+      return;
+    }
+    let base_information = event.detail.base_information;
+    if (typeof base_information != "string") {
+      throw TypeError();
+    }
+    let tokens = base_information.split("\x01");
     let result = pgnutil.ParsePGNMovesToMoveTree(
       tokens[2],
-      board.variant(),
-      board.is960(),
+      gametree.Variant,
+      gametree.Is960,
       tokens[0],
       ffish.Notation.SAN,
       ffish,
     );
     if (result) {
-      let headers = tokens[3].split("\x02");
+      let headers = event.detail.headers;
+      if (!(headers instanceof Map)) {
+        throw TypeError();
+      }
+      let variant = (headers.get("Variant") || "chess").toLowerCase();
+      if (variant == "standard") {
+        variant = "chess";
+      }
       gametree.MoveTree = result;
       gametree.ClearHistory();
       gametree.OriginalFEN = tokens[0];
-      gametree.SetHeaders(
-        headers[0],
-        headers[1],
-        new Date(parseInt(headers[2])),
-        parseInt(headers[3]),
-        headers[4],
-        headers[5],
-      );
+      gametree.SetHeadersFromMap(headers);
+      let game_result = headers.get("Result") || "";
+      let termination = headers.get("Termination") || "";
       gametree.GoToMoveList(tokens[1] || gametree.GetMainLineMoveList());
       if (
         !gametree.CurrentMove.Move.TextAfter.includes("[%end ") &&
-        headers[7] != ""
+        termination != ""
       ) {
-        gametree.CurrentMove.Move.TextAfter += `[%end ${headers[6]},${headers[7]}]`;
-      } else if (headers[6] != "" && headers[6] != "*" && headers[7] == "") {
-        gametree.CurrentMove.Move.TextAfter += `[%end ${headers[6]},unknown]`;
+        gametree.CurrentMove.Move.TextAfter += `[%end ${game_result},${termination}]`;
+      } else if (game_result != "" && game_result != "*" && termination == "") {
+        gametree.CurrentMove.Move.TextAfter += `[%end ${game_result},unknown]`;
       }
       textFen.value = tokens[0];
       textMoves.value = tokens[1] || gametree.GetMainLineMoveList();
@@ -17938,9 +17882,7 @@ new Module().then((loadedModule) => {
 
   buttonAboutPosition.onclick = function () {
     if (dropdownPositionVariantName.selectedIndex == -1) {
-      window.alert(
-        'Please select a position in "Position Variant Name"!\nIf there is nothing, it means that this chess variant does not have any position variant!',
-      );
+      window.alert("This is the default starting position of this variant.");
       return;
     }
     window.alert(
@@ -18652,27 +18594,28 @@ new Module().then((loadedModule) => {
   };
 
   buttonPGNHeaderSave.onclick = function () {
-    let date = new Date();
-    let datestr = inputPGNDate.value.split("-");
-    let round = parseInt(inputPGNRound.value);
-    if (datestr.length == 3) {
-      date.setFullYear(
-        parseInt(datestr[0]),
-        parseInt(datestr[1]) - 1,
-        parseInt(datestr[2]),
-      );
-    }
-    if (isNaN(round) || round < 1) {
-      round = 1;
-    }
-    gametree.SetHeaders(
-      inputPGNEvent.value,
-      inputPGNSite.value,
-      date,
-      round,
-      inputPGNWhiteName.value,
-      inputPGNBlackName.value,
-    );
+    gametree.SetHeadersFromMap(header_editor.ToHeaderMap());
+    // let date = new Date();
+    // let datestr = inputPGNDate.value.split("-");
+    // let round = parseInt(inputPGNRound.value);
+    // if (datestr.length == 3) {
+    //   date.setFullYear(
+    //     parseInt(datestr[0]),
+    //     parseInt(datestr[1]) - 1,
+    //     parseInt(datestr[2]),
+    //   );
+    // }
+    // if (isNaN(round) || round < 1) {
+    //   round = 1;
+    // }
+    // gametree.SetHeaders(
+    //   inputPGNEvent.value,
+    //   inputPGNSite.value,
+    //   date,
+    //   round,
+    //   inputPGNWhiteName.value,
+    //   inputPGNBlackName.value,
+    // );
     pgnHeader.classList.add("hidden");
     updatePGNDivision();
   };

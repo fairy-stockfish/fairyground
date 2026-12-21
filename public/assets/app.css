@@ -1029,6 +1029,10 @@ button.favbtn.on {
   z-index: 1001;
 }
 
+.settings-ui .sect {
+  margin-top: 20px;
+}
+
 /* ---------- board column ---------- */
 
 .boardcol {
@@ -3198,6 +3202,81 @@ div.popup textarea {
 
 #pgnsymbol-list .glyph-description {
   white-space: pre-wrap;
+}
+
+/* ---------- header list ---------- */
+#pgnheader-list {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+#pgnheader-list .header-editor-title {
+  width: 100%;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  overflow: hidden;
+  background-color: var(--surface);
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  min-height: 50px;
+}
+
+#pgnheader-list .header-editor-title > p {
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#pgnheader-list .title-key {
+  width: 40%;
+}
+
+#pgnheader-list .title-value {
+  width: 40%;
+}
+
+#pgnheader-list .title-action {
+  width: 20%;
+}
+
+#pgnheader-list .header-list {
+  display: grid;
+  gap: 5px 0px;
+  grid-template-columns: 4fr 4fr 2fr;
+  width: 100%;
+}
+
+#pgnheader-list input[type="text"] {
+  width: 100%;
+  padding: 0;
+  border-top: none;
+  border-bottom: none;
+  border-left: none;
+  border-right: 2px solid var(--border);
+  border-radius: 0;
+  padding-left: 3px;
+  padding-right: 3px;
+}
+
+#pgnheader-list input[type="text"]:focus-visible {
+  z-index: 1;
+  outline-offset: -2px;
+}
+
+#pgnheader-list .header-actions {
+  display: flex;
+  flex-direction: row;
+  gap: 0 5px;
+  justify-content: center;
+  align-items: center;
 }
 
 /* ---------- custom theme table ---------- */
