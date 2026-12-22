@@ -1260,52 +1260,55 @@ class GameTree {
       ) {
         throw TypeError();
       }
-      if (san_move == "O-O" || san_move == "O-O-O") {
-        return san_move;
-      }
-      const san_move_parts = san_move.split(",");
       const vnodes = [];
-      const is_promoted = san_move_parts[0].startsWith("+");
-      const ch1 = san_move_parts[0].charCodeAt(is_promoted ? 1 : 0);
-      const ch2 = san_move_parts[0].charCodeAt(san_move_parts[0].length - 1);
+      let is_promoted = false;
       const themes = theme_detector.GetPieceDiagrams();
       const aspect = themedetector.GetSquareAspectRatio();
-      let parsed_san_move = san_move_parts[0];
-      let bg_src = "";
-      let vnode_after = null;
-      if (ch1 >= 65 && ch1 <= 90) {
-        const piece = String.fromCharCode(is_first_mover ? ch1 : ch1 + 32);
-        bg_src = themes.get(`${is_promoted ? "+" : ""}${piece}`);
-        if (bg_src) {
-          vnodes.push(
-            m("div.piece-diagram", {
-              style: `--square-aspect-ratio:${aspect};background-image:url("${bg_src}");`,
-            }),
-          );
-          parsed_san_move = parsed_san_move.slice(is_promoted ? 2 : 1);
+      let bg_src;
+      let ch;
+      let i = 0;
+      let start_index = 0,
+        end_index = 0;
+      let piece;
+      let first_piece = true;
+      let text_remain = [];
+      if (san_move.includes("O-O")) {
+        return san_move;
+      }
+      for (i = 0; i < san_move.length; i++) {
+        ch = san_move.charCodeAt(i);
+        if (ch >= 65 && ch <= 90) {
+          if (is_promoted) {
+            end_index--;
+          }
+          if (start_index < end_index) {
+            vnodes.push(m("p", san_move.slice(start_index, end_index)));
+          }
+          start_index = end_index = i + 1;
+          piece = `${first_piece && is_promoted ? "+" : ""}${String.fromCharCode(is_first_mover ? ch : ch + 32)}`;
+          bg_src = themes.get(piece);
+          if (bg_src) {
+            vnodes.push(
+              m("div.piece-diagram", {
+                style: `--square-aspect-ratio:${aspect};background-image:url("${bg_src}");`,
+              }),
+            );
+          } else {
+            vnodes.push(m("p", piece));
+          }
+          first_piece = false;
+          is_promoted = false;
+        } else {
+          end_index++;
+          // '+'
+          is_promoted = ch == 43;
         }
       }
-      if (ch2 >= 65 && ch2 <= 90) {
-        const piece = String.fromCharCode(is_first_mover ? ch2 : ch2 + 32);
-        bg_src = themes.get(piece);
-        if (bg_src) {
-          vnode_after = m("div.piece-diagram", {
-            style: `--square-aspect-ratio:${aspect};background-image:url("${bg_src}");`,
-          });
-          parsed_san_move = parsed_san_move.slice(0, -1);
-        }
+      if (start_index < end_index) {
+        text_remain.push(san_move.slice(start_index, end_index));
       }
-      vnodes.push(m("p", parsed_san_move));
-      if (vnode_after) {
-        vnodes.push(vnode_after);
-      }
-      if (san_move_parts.length > 1) {
-        vnodes.push(
-          m("p", `${san_move_parts.slice(1).join(",")}${symbols.join(" ")}`),
-        );
-      } else {
-        vnodes.push(m("p", symbols.join(" ")));
-      }
+      text_remain.push(symbols.join(" "));
+      vnodes.push(m("p", text_remain.join("")));
       return m("div.position-display-block", vnodes);
     }
     let fenitems = this.OriginalFEN.split(this.BlankSplitter);
