@@ -11,7 +11,7 @@ import * as imageutil from "./image.js";
 import * as themeutil from "./chessgroundtheme.js";
 import * as myvariants from "./myVariants.js";
 import * as evalhistory from "./evalhistory.js";
-import * as boardpeek from "./boardInMoveListPanel.js";
+import * as boarddiagram from "./boardDiagram.js";
 import * as timing from "./timing.js";
 import * as analysisutil from "./analysisUtil.js";
 import * as autoanalysis from "./automaticAnalysis.js";
@@ -1722,12 +1722,12 @@ class GameTree {
                 "div.board-peek",
                 {
                   title:
-                    "Preview of the position. Click to go to this position.",
+                    "Board diagram of the position. Click to go to this position.",
                   style: `--square-aspect-ratio: ${square_aspect_ratio};`,
                   onclick: previous_onclick_handler,
                 },
                 [
-                  boardpeek.GenerateBoardDisplayElement(
+                  boarddiagram.GenerateBoardDisplayElement(
                     info_struct.fenstr.split(" ")[0],
                     move ? move[0] + move[1] : "",
                     info_struct.checked,
@@ -9495,11 +9495,11 @@ const App = () => {
                   icon("flag", 16),
                 ),
                 m(
-                  "button#movetree-boardpreview",
+                  "button#movetree-boarddiagram",
                   {
                     type: "button",
                     title:
-                      "Toggle Board Preview\nClick to show or hide the board of current move in the list.",
+                      "Toggle Board Diagram\nClick to show or hide the board diagram of current move in the list.",
                   },
                   icon("border", 16),
                 ),
@@ -14356,8 +14356,8 @@ const buttonMoveTreeTermination = document.getElementById(
 const buttonMoveTreeUndo = document.getElementById("movetree-undo");
 const buttonMoveTreeRedo = document.getElementById("movetree-redo");
 const buttonMoveTreeHeaders = document.getElementById("movetree-headers");
-const buttonMoveTreeBoardPreview = document.getElementById(
-  "movetree-boardpreview",
+const buttonMoveTreeBoardDiagram = document.getElementById(
+  "movetree-boarddiagram",
 );
 const buttonMoveTreeSave = document.getElementById("movetree-save");
 const buttonMoveTreeSaveImage = document.getElementById("movetree-imagesave");
@@ -17510,8 +17510,8 @@ new Module().then((loadedModule) => {
     }
   };
 
-  buttonMoveTreeBoardPreview.onclick = function () {
-    if (!buttonMoveTreeBoardPreview.disabled) {
+  buttonMoveTreeBoardDiagram.onclick = function () {
+    if (!buttonMoveTreeBoardDiagram.disabled) {
       let text_after = gametree.CurrentMove.Move.TextAfter;
       if (text_after.includes("[#]")) {
         text_after = text_after.replace(/\[#\]/g, "");
@@ -19779,7 +19779,7 @@ function getPgnDiv(board) {
       buttonMoveTreeClearComments.disabled =
       buttonMoveTreeMarkers.disabled =
       buttonMoveTreeTermination.disabled =
-      buttonMoveTreeBoardPreview.disabled =
+      buttonMoveTreeBoardDiagram.disabled =
         true;
     return m("div.pgn-text", getPgn(board) ?? "");
   } else {
@@ -19807,7 +19807,7 @@ function getPgnDiv(board) {
       buttonMoveTreeMarkers.disabled =
       buttonMoveTreeTextAfter.disabled =
       buttonMoveTreeTermination.disabled =
-      buttonMoveTreeBoardPreview.disabled =
+      buttonMoveTreeBoardDiagram.disabled =
         false;
     return gametree.ToPGNDiv(
       ffishnotationobjects[notationindex],

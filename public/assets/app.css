@@ -3264,11 +3264,16 @@ div.popup textarea {
   border-radius: 0;
   padding-left: 3px;
   padding-right: 3px;
+  background-color: transparent;
 }
 
 #pgnheader-list input[type="text"]:focus-visible {
   z-index: 1;
   outline-offset: -2px;
+}
+
+#pgnheader-list input[type="text"]:disabled {
+  background-color: transparent;
 }
 
 #pgnheader-list .header-actions {
