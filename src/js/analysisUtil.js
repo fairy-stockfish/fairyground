@@ -485,6 +485,8 @@ export class AnalysisStatistics {
     this.Blunders = 0;
     this.Mistakes = 0;
     this.Inaccuracies = 0;
+    this.AcceptableMoves = 0;
+    this.GoodMoves = 0;
     this.BestMoves = 0;
     this.TotalMoves = 0;
     this.TotalMeaningfulMoves = 0;
@@ -550,6 +552,10 @@ export class AnalysisStatistics {
     } else if (level_difference <= -1) {
       this.Inaccuracies++;
       return "inaccuracy";
+    } else if (level_difference <= -0.5) {
+      this.AcceptableMoves++;
+    } else {
+      this.GoodMoves++;
     }
     return "normal";
   }

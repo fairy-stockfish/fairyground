@@ -7,7 +7,11 @@
 .ryoko1kanji .cg-wrap.orientation-white piece.pb-piece.white,
 .ryoko1kanji .cg-wrap.pocket-bottom piece.pb-piece.white,
 .ryoko1kanji .cg-wrap.orientation-black piece.pb-piece.black,
-.ryoko1kanji .cg-wrap.pocket-bottom piece.pb-piece.black {
+.ryoko1kanji .cg-wrap.pocket-bottom piece.pb-piece.black,
+.ryoko1kanji .cg-wrap.orientation-white piece.h-piece.white.diagram,
+.ryoko1kanji .cg-wrap.pocket-bottom piece.h-piece.white.diagram,
+.ryoko1kanji .cg-wrap.orientation-black piece.h-piece.black.diagram,
+.ryoko1kanji .cg-wrap.pocket-bottom piece.h-piece.black.diagram {
   background-image: url("images/pieces/ryoko1kanji/w+B.svg");
 }
 .ryoko1kanji .cg-wrap.orientation-white piece.g-piece.white,
@@ -67,7 +71,11 @@
 .ryoko1kanji .cg-wrap.orientation-white piece.pr-piece.white,
 .ryoko1kanji .cg-wrap.pocket-bottom piece.pr-piece.white,
 .ryoko1kanji .cg-wrap.orientation-black piece.pr-piece.black,
-.ryoko1kanji .cg-wrap.pocket-bottom piece.pr-piece.black {
+.ryoko1kanji .cg-wrap.pocket-bottom piece.pr-piece.black,
+.ryoko1kanji .cg-wrap.orientation-white piece.d-piece.white.diagram,
+.ryoko1kanji .cg-wrap.pocket-bottom piece.d-piece.white.diagram,
+.ryoko1kanji .cg-wrap.orientation-black piece.d-piece.black.diagram,
+.ryoko1kanji .cg-wrap.pocket-bottom piece.d-piece.black.diagram {
   background-image: url("images/pieces/ryoko1kanji/w+R.svg");
 }
 .ryoko1kanji .cg-wrap.orientation-white piece.s-piece.white,
@@ -92,7 +100,15 @@
 .ryoko1kanji .cg-wrap.orientation-white piece.pb-piece.black,
 .ryoko1kanji .cg-wrap.pocket-top piece.pb-piece.white,
 .ryoko1kanji .cg-wrap.orientation-black piece.pb-piece.white,
-.ryoko1kanji .cg-wrap.pocket-top piece.pb-piece.black {
+.ryoko1kanji
+  .cg-wrap.pocket-top
+  piece.pb-piece.black
+  .ryoko1kanji
+  .cg-wrap.orientation-white
+  piece.h-piece.black.diagram,
+.ryoko1kanji .cg-wrap.pocket-top piece.h-piece.white.diagram,
+.ryoko1kanji .cg-wrap.orientation-black piece.h-piece.white.diagram,
+.ryoko1kanji .cg-wrap.pocket-top piece.h-piece.black.diagram {
   background-image: url("images/pieces/ryoko1kanji/b+B.svg");
 }
 .ryoko1kanji .cg-wrap.orientation-white piece.g-piece.black,
@@ -152,7 +168,11 @@
 .ryoko1kanji .cg-wrap.orientation-white piece.pr-piece.black,
 .ryoko1kanji .cg-wrap.pocket-top piece.pr-piece.white,
 .ryoko1kanji .cg-wrap.orientation-black piece.pr-piece.white,
-.ryoko1kanji .cg-wrap.pocket-top piece.pr-piece.black {
+.ryoko1kanji .cg-wrap.pocket-top piece.pr-piece.black,
+.ryoko1kanji .cg-wrap.orientation-white piece.d-piece.black.diagram,
+.ryoko1kanji .cg-wrap.pocket-top piece.d-piece.white.diagram,
+.ryoko1kanji .cg-wrap.orientation-black piece.d-piece.white.diagram,
+.ryoko1kanji .cg-wrap.pocket-top piece.d-piece.black.diagram {
   background-image: url("images/pieces/ryoko1kanji/b+R.svg");
 }
 .ryoko1kanji .cg-wrap.orientation-white piece.s-piece.black,

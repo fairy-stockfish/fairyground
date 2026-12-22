@@ -191,9 +191,9 @@ export class Game {
       const year = this.GameDate.getFullYear();
       const month = this.GameDate.getMonth() + 1;
       const day = this.GameDate.getDate();
-      const hours = this.GameDate.getHours();
-      const minutes = this.GameDate.getMinutes();
-      const seconds = this.GameDate.getSeconds();
+      // const hours = this.GameDate.getHours();
+      // const minutes = this.GameDate.getMinutes();
+      // const seconds = this.GameDate.getSeconds();
       let GameResult = this.Result;
       if (
         GameResult != "1-0" &&

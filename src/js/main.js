@@ -1215,6 +1215,7 @@ class GameTree {
     Orientation = "white",
     ShowHeaders = false,
     ShowVariationSelector = false,
+    ShowPieceDiagram = false,
   ) {
     if (
       Notation == null ||
@@ -1235,7 +1236,77 @@ class GameTree {
         moves: "",
         boardmarkers: "",
         movemarkers: "",
+        san_move: "",
+        symbols: [],
       };
+    }
+    // TODO:
+    // 1. Support Thai letters.
+    // 2. Support Shogi promotions (e.g. In Shogi promoted pawn (+P) is shown as G in SAN moves (Shogi styled san variations
+    //    does not have such problem), but G is already used by gold general which will cause the piece image to be wrong.
+    //    This cannot be judged only based on SAN move itself plus CSS differentiation by using .diagram class.
+    //    Consider using FEN before this move + FEN after this move + last UCI move to solve this.
+    function san_move_to_piece_diagram_move(
+      san_move,
+      symbols,
+      is_first_mover,
+      theme_detector,
+    ) {
+      if (
+        typeof san_move != "string" ||
+        !(symbols instanceof Array) ||
+        typeof is_first_mover != "boolean" ||
+        !(theme_detector instanceof themeutil.ChessgroundThemeDetector)
+      ) {
+        throw TypeError();
+      }
+      if (san_move == "O-O" || san_move == "O-O-O") {
+        return san_move;
+      }
+      const san_move_parts = san_move.split(",");
+      const vnodes = [];
+      const is_promoted = san_move_parts[0].startsWith("+");
+      const ch1 = san_move_parts[0].charCodeAt(is_promoted ? 1 : 0);
+      const ch2 = san_move_parts[0].charCodeAt(san_move_parts[0].length - 1);
+      const themes = theme_detector.GetPieceDiagrams();
+      const aspect = themedetector.GetSquareAspectRatio();
+      let parsed_san_move = san_move_parts[0];
+      let bg_src = "";
+      let vnode_after = null;
+      if (ch1 >= 65 && ch1 <= 90) {
+        const piece = String.fromCharCode(is_first_mover ? ch1 : ch1 + 32);
+        bg_src = themes.get(`${is_promoted ? "+" : ""}${piece}`);
+        if (bg_src) {
+          vnodes.push(
+            m("div.piece-diagram", {
+              style: `--square-aspect-ratio:${aspect};background-image:url("${bg_src}");`,
+            }),
+          );
+          parsed_san_move = parsed_san_move.slice(is_promoted ? 2 : 1);
+        }
+      }
+      if (ch2 >= 65 && ch2 <= 90) {
+        const piece = String.fromCharCode(is_first_mover ? ch2 : ch2 + 32);
+        bg_src = themes.get(piece);
+        if (bg_src) {
+          vnode_after = m("div.piece-diagram", {
+            style: `--square-aspect-ratio:${aspect};background-image:url("${bg_src}");`,
+          });
+          parsed_san_move = parsed_san_move.slice(0, -1);
+        }
+      }
+      vnodes.push(m("p", parsed_san_move));
+      if (vnode_after) {
+        vnodes.push(vnode_after);
+      }
+      if (san_move_parts.length > 1) {
+        vnodes.push(
+          m("p", `${san_move_parts.slice(1).join(",")}${symbols.join(" ")}`),
+        );
+      } else {
+        vnodes.push(m("p", symbols.join(" ")));
+      }
+      return m("div.position-display-block", vnodes);
     }
     let fenitems = this.OriginalFEN.split(this.BlankSplitter);
     let initialmoverround = fenitems[1] == "b" ? 1 : 0;
@@ -1456,7 +1527,7 @@ class GameTree {
           move = moveutil.ParseUCIMove(tokens[i].Move.Move);
           glyph_texts = [];
           info_struct = new_info_struct();
-          info_struct.text_content = tmpboard.sanMove(
+          info_struct.san_move = tmpboard.sanMove(
             tokens[i].Move.Move,
             Notation,
           );
@@ -1466,11 +1537,12 @@ class GameTree {
               glyph_texts.push(
                 `${moveutil.NumericAnnotationGlyphs[glyph] || "�"}: ${moveutil.NumericAnnotationGlyphDescriptions[glyph] ?? ""}`,
               );
-              info_struct.text_content +=
-                (j == 0 ? "" : " ") + moveutil.NumericAnnotationGlyphs[glyph] ||
-                "�";
+              info_struct.symbols.push(
+                moveutil.NumericAnnotationGlyphs[glyph] || "�",
+              );
             }
           }
+          info_struct.text_content = `${info_struct.san_move}${info_struct.symbols.join(" ")}`;
           tmpboard.push(tokens[i].Move.Move);
           movestack.push(tokens[i].Move.Move);
           gameresult = getBoardResult(tmpboard);
@@ -1515,7 +1587,14 @@ class GameTree {
                 onclick: previous_onclick_handler,
                 title: glyph_texts.join("\n\n"),
               },
-              info_struct.text_content,
+              ShowPieceDiagram
+                ? san_move_to_piece_diagram_move(
+                    info_struct.san_move,
+                    info_struct.symbols,
+                    tokens[i].Move.MoverRound == 0,
+                    themedetector,
+                  )
+                : info_struct.text_content,
             ),
           );
           vnode_types.push(
@@ -1570,7 +1649,14 @@ class GameTree {
                       );
                     },
                   },
-                  info_struct.text_content,
+                  ShowPieceDiagram
+                    ? san_move_to_piece_diagram_move(
+                        info_struct.san_move,
+                        info_struct.symbols,
+                        tokens[i].Move.MoverRound == 0,
+                        themedetector,
+                      )
+                    : info_struct.text_content,
                 ),
               ]),
             );
@@ -4075,6 +4161,7 @@ const App = () => {
   let pgn_show_headers = false;
   let pgn_show_symbols = true;
   let pgn_show_variation_moves = true;
+  let pgn_show_piece_diagrams = false;
 
   const default_start_time = timing.DEFAULT_TIMING_SETTINGS.initial_time;
   const default_time_increment = timing.DEFAULT_TIMING_SETTINGS.increment;
@@ -4119,6 +4206,7 @@ const App = () => {
       game.Result = event.detail.result;
       game.FirstPlayerName = engineName("white");
       game.SecondPlayerName = engineName("black");
+      game.PGNHeaders.clear();
       engine_match_game_list.push(game);
       if (engine_match_played_game_count < engine_match_total_game_count) {
         setTimeout(() => {
@@ -4181,8 +4269,11 @@ const App = () => {
     if (localStorage.getItem("PGNShowSymbols") == "false") {
       document.getElementById("pgnshowsymbols").click();
     }
-    if (localStorage.getItem("PGNShowVariationMoves") == "false") {
-      document.getElementById("pgnshowvariationmoves").click();
+    if (localStorage.getItem("PGNShowVariationSelector") == "false") {
+      document.getElementById("pgnshowvariationselector").click();
+    }
+    if (localStorage.getItem("PGNShowPieceDiagrams") == "true") {
+      document.getElementById("pgnshowpiecediagrams").click();
     }
     if (localStorage.getItem("ShowMovesDialog") == "true") {
       document.getElementById("showmovediv").click();
@@ -8355,7 +8446,7 @@ const App = () => {
         choices.push({
           value,
           selected,
-          title: `${promoted ? "Promoted " : ""} ${letter} piece (${white ? "First" : "Second"} mover)`,
+          title: `${promoted ? "Promoted " : ""}${letter} piece (${white ? "First" : "Second"} mover)`,
           pieceClass: `${promoted ? "p" : ""}${letter.toLowerCase()}-piece ${white ? "white" : "black"}`,
         });
       }
@@ -10568,7 +10659,7 @@ const App = () => {
       },
       [
         m("div.secthead", [
-          m("span.sect", "Position"),
+          m("span.sect", "Position Editor"),
           m(
             "button.sm.primary",
             {
@@ -13045,13 +13136,34 @@ const App = () => {
                 },
                 [
                   m("span", "Show variation move selector"),
-                  m("input[type=checkbox]#pgnshowvariationmoves", {
+                  m("input[type=checkbox]#pgnshowvariationselector", {
                     checked: pgn_show_variation_moves,
                     onclick: () => {
                       pgn_show_variation_moves = !pgn_show_variation_moves;
                       localStorage.setItem(
-                        "PGNShowVariationMoves",
+                        "PGNShowVariationSelector",
                         pgn_show_variation_moves,
+                      );
+                    },
+                  }),
+                ],
+              ),
+              m(
+                "div.setting",
+                {
+                  title:
+                    "When checked, display piece diagrams in the move. (Example: On - ♕xd4 ; Off - Qxd4)\nNote: This feature currently does not support Thai letters.",
+                  hidden: !advanced_pgn_mode,
+                },
+                [
+                  m("span", "Show piece diagrams"),
+                  m("input[type=checkbox]#pgnshowpiecediagrams", {
+                    checked: pgn_show_piece_diagrams,
+                    onclick: () => {
+                      pgn_show_piece_diagrams = !pgn_show_piece_diagrams;
+                      localStorage.setItem(
+                        "PGNShowPieceDiagrams",
+                        pgn_show_piece_diagrams,
                       );
                     },
                   }),
@@ -14435,8 +14547,11 @@ const divPgnContainer = document.getElementById("pgn-container");
 const dropdownPGNStyle = document.getElementById("pgnstyle");
 const checkboxPGNShowHeaders = document.getElementById("pgnshowheaders");
 const checkboxPGNShowSymbols = document.getElementById("pgnshowsymbols");
-const checkboxPGNShowVariationMoves = document.getElementById(
-  "pgnshowvariationmoves",
+const checkboxPGNShowVariationSelector = document.getElementById(
+  "pgnshowvariationselector",
+);
+const checkboxPGNShowPieceDiagrams = document.getElementById(
+  "pgnshowpiecediagrams",
 );
 const dropdownBoardCoordinate = document.getElementById("boardcoordinate");
 const checkboxFischerRandom = document.getElementById("isfischerrandommode");
@@ -18726,7 +18841,11 @@ new Module().then((loadedModule) => {
     updateChessgroundSymbols();
   });
 
-  checkboxPGNShowVariationMoves.addEventListener("change", () => {
+  checkboxPGNShowVariationSelector.addEventListener("change", () => {
+    updatePGNDivision();
+  });
+
+  checkboxPGNShowPieceDiagrams.addEventListener("change", () => {
     updatePGNDivision();
   });
 
@@ -19814,7 +19933,8 @@ function getPgnDiv(board) {
       dropdownPGNStyle[dropdownPGNStyle.selectedIndex].value,
       chessground.state.orientation,
       checkboxPGNShowHeaders.checked,
-      checkboxPGNShowVariationMoves.checked,
+      checkboxPGNShowVariationSelector.checked,
+      checkboxPGNShowPieceDiagrams.checked,
     );
   }
 }

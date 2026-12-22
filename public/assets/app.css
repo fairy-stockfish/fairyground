@@ -1860,6 +1860,24 @@ button.inioption {
   background-color: var(--surface2);
 }
 
+.position-display-block {
+  display: flex;
+  width: fit-content;
+  height: fit-content;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+}
+
+.position-display-block > .piece-diagram {
+  width: 20px;
+  height: 20px;
+  background-color: transparent;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
+}
+
 #pgndiv .position-display-label.current-move {
   background-color: var(--accent-soft);
   color: var(--accent);

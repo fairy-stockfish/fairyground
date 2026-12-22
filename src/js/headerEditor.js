@@ -146,7 +146,7 @@ export class HeaderEditorApp {
                   }
                 } else {
                   alert(
-                    `Invalid header name "${new_key}". Names should only contain letters (A-Z, a-z).\nExamples: Event, Site, WhiteName, BlackName`,
+                    `Invalid header name "${new_key}". Names should only contain English letters (A-Z, a-z).\nExamples: Event, Site, WhiteName, BlackName`,
                   );
                 }
               } else {

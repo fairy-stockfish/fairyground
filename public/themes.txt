@@ -91,7 +91,7 @@ khans|khans|
 shinobiplus|shinobiplus|
 
 kyotoshogi|kyoto|
-shogi|portella2kanji,ryoko1kanji|shogiboard
+shogi|ryoko1kanji,portella2kanji|shogiboard
 minishogi|@shogi|minishogiboard
 cannonshogi|cannonshogi|cannonshogiboard
 torishogi|torishogi|torishogiboard

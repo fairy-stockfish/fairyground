@@ -13,6 +13,8 @@ function AnalysisResult(Statistics, Name, DisplayAdvancedStatistics) {
   }
   let comment = `Automatic Analysis Result of ${Name}:\n`;
   comment += `Best moves: ${Statistics.BestMoves}\n`;
+  comment += `Good moves: ${Statistics.GoodMoves}\n`;
+  comment += `Acceptable moves: ${Statistics.AcceptableMoves}\n`;
   comment += `Inaccuracies: ${Statistics.Inaccuracies}\n`;
   comment += `Mistakes: ${Statistics.Mistakes}\n`;
   comment += `Blunders: ${Statistics.Blunders}\n`;
@@ -33,7 +35,7 @@ function AnalysisResult(Statistics, Name, DisplayAdvancedStatistics) {
   return comment;
 }
 
-//this.OnNextMoveAnalysisStartedCallback: function (eval_string: string | null, symbol_to_set: string | null, comment_text_after: string | null, best_moves: string | null, next_position_moves: string | null) -> void
+// this.OnNextMoveAnalysisStartedCallback: function (eval_string: string | null, symbol_to_set: string | null, comment_text_after: string | null, best_moves: string | null, next_position_moves: string | null) -> void
 export class AutomaticAnalysisHandler {
   constructor(
     TimePerMoveMilliseconds,
@@ -139,11 +141,11 @@ export class AutomaticAnalysisHandler {
       return `[%cml ${is_first_mover ? 0 : 1}B${best_move}]`;
     }
     // is_first_mover refers to the player to move currently, not the player made the move previously
-    const is_first_mover =
+    const current_mover_is_first_mover =
       ((this.InitialMover == "white" ? 0 : 1) + this.CurrentMoveIndex) % 2 == 0;
     const annotate_previous_move =
-      (this.AnalyzeOnMover == "white" && !is_first_mover) ||
-      (this.AnalyzeOnMover == "black" && is_first_mover) ||
+      (this.AnalyzeOnMover == "white" && !current_mover_is_first_mover) ||
+      (this.AnalyzeOnMover == "black" && current_mover_is_first_mover) ||
       this.AnalyzeOnMover == "both";
     const better_side_is_first_mover = this.CurrentEvaluation.number > 0;
     const previous_moves =
@@ -162,7 +164,7 @@ export class AutomaticAnalysisHandler {
           ? this.MovesToAnalyze.slice(0, this.CurrentMoveIndex + 1).join(" ")
           : null;
       if (this.CurrentMoveIndex != 0) {
-        if (!is_first_mover) {
+        if (!current_mover_is_first_mover) {
           move_eval = this.FirstMoverStatistics.PushEvaluation(
             this.PreviousEvaluation.number,
             this.PreviousEvaluation.is_mate,
@@ -222,7 +224,7 @@ export class AutomaticAnalysisHandler {
               this.CurrentEvaluation.is_mate,
             ),
             "??",
-            `${move_annotation(pv_best_move, !is_first_mover)}${text_style(0)}Blunder. ${this.UCIMoveToSanMoveCallback(pv_best_move, previous_moves)} is the best move. (Evaluation: ${previous_evaluation} → ${current_evaluation})`,
+            `${move_annotation(pv_best_move, !current_mover_is_first_mover)}${text_style(0)}Blunder. ${this.UCIMoveToSanMoveCallback(pv_best_move, previous_moves)} is the best move. (Evaluation: ${previous_evaluation} → ${current_evaluation})`,
             this.PreviousEvaluation.pv,
             next_position_moves,
           );
@@ -233,7 +235,7 @@ export class AutomaticAnalysisHandler {
               this.CurrentEvaluation.is_mate,
             ),
             "?",
-            `${move_annotation(pv_best_move, !is_first_mover)}${text_style(1)}Mistake. ${this.UCIMoveToSanMoveCallback(pv_best_move, previous_moves)} is the best move. (Evaluation: ${previous_evaluation} → ${current_evaluation})`,
+            `${move_annotation(pv_best_move, !current_mover_is_first_mover)}${text_style(1)}Mistake. ${this.UCIMoveToSanMoveCallback(pv_best_move, previous_moves)} is the best move. (Evaluation: ${previous_evaluation} → ${current_evaluation})`,
             this.PreviousEvaluation.pv,
             next_position_moves,
           );
@@ -244,14 +246,14 @@ export class AutomaticAnalysisHandler {
               this.CurrentEvaluation.is_mate,
             ),
             "?!",
-            `${move_annotation(pv_best_move, !is_first_mover)}${text_style(2)}Inaccuracy. ${this.UCIMoveToSanMoveCallback(pv_best_move, previous_moves)} is the best move. (Evaluation: ${previous_evaluation} → ${current_evaluation})`,
+            `${move_annotation(pv_best_move, !current_mover_is_first_mover)}${text_style(2)}Inaccuracy. ${this.UCIMoveToSanMoveCallback(pv_best_move, previous_moves)} is the best move. (Evaluation: ${previous_evaluation} → ${current_evaluation})`,
             this.PreviousEvaluation.pv,
             next_position_moves,
           );
         } else if (
           !this.PreviousEvaluation.is_mate &&
           this.CurrentEvaluation.is_mate &&
-          better_side_is_first_mover == is_first_mover
+          better_side_is_first_mover == current_mover_is_first_mover
         ) {
           this.OnNextMoveAnalysisStartedCallback(
             analysisutil.EvaluationToString(
