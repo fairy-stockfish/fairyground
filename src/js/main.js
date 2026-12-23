@@ -4187,6 +4187,8 @@ const App = () => {
   let auto_analysis_time = default_auto_analysis_time;
   let integer_auto_analysis_time = default_auto_analysis_time;
   let mainline_move_length = 0;
+  let displayed_position_move_length = 0;
+  let auto_analysis_move_mode = 0;
   let auto_analysis_evaluation_history_graph = null;
 
   document.addEventListener("gameend", (event) => {
@@ -8259,11 +8261,13 @@ const App = () => {
     };
   };
 
-  const startAutoAnalysis = (time, side) => {
+  const startAutoAnalysis = (time, side, is_to_current_move) => {
     if (!ffish) {
       return;
     }
-    const mainline_moves = gametree.GetMainLineMoveList();
+    const mainline_moves = is_to_current_move
+      ? gametree.GetMoveListOfMove(gametree.CurrentMove)
+      : gametree.GetMainLineMoveList();
     const mainline_move_list =
       mainline_moves == "" ? [] : mainline_moves.split(" ");
     const eval_scores = [];
@@ -9289,14 +9293,23 @@ const App = () => {
               disabled: !is_ready || analysisBlocked(),
               hidden: analysis_mode,
               title:
-                "Click to setup automatic analysis which analyzes the main line moves of current game and sets annotations on the moves (e.g. Inaccuracy, Mistake, Blunder) automatically.",
+                "Click to setup automatic analysis which analyzes specified moves of current game and sets annotations on the moves (e.g. Inaccuracy, Mistake, Blunder) automatically.",
               onclick: () => {
                 const main_line_move_list = gametree.GetMainLineMoveList();
+                const displayed_position_move_list = gametree.GetMoveListOfMove(
+                  gametree.CurrentMove,
+                );
                 if (main_line_move_list == "") {
                   mainline_move_length = 1;
                 } else {
                   mainline_move_length =
                     main_line_move_list.split(" ").length + 1;
+                }
+                if (displayed_position_move_list == "") {
+                  displayed_position_move_length = 1;
+                } else {
+                  displayed_position_move_length =
+                    displayed_position_move_list.split(" ").length + 1;
                 }
                 auto_analysis_time = use_integer_inputs
                   ? integer_auto_analysis_time
@@ -14145,6 +14158,39 @@ const App = () => {
                 "Search time per move for analysis. Longer time per move gives you more accurate results but takes longer time to complete whole analysis.",
               ),
         ]),
+        m("div", [
+          m("p", "Moves to analyze:"),
+          m(
+            "select#autoanalysis-move",
+            {
+              title: "Choose which moves to analyze.",
+              selectedIndex: auto_analysis_move_mode,
+              onchange: (e) => {
+                auto_analysis_move_mode = e.target.selectedIndex;
+              },
+            },
+            [
+              m(
+                "option",
+                {
+                  value: "mainline",
+                  title:
+                    "Analyze all main line moves starting from initial position.",
+                },
+                "All main line moves",
+              ),
+              m(
+                "option",
+                {
+                  value: "current",
+                  title:
+                    "Analyze moves from initial position to displayed position.",
+                },
+                "To displayed position",
+              ),
+            ],
+          ),
+        ]),
         m(
           "p",
           "Annotate moves (Add ?!, ? or ?? symbols, best moves, etc.) on which player:",
@@ -14174,7 +14220,7 @@ const App = () => {
         ),
         m(
           "p#autoanalysis-estimatedtime",
-          `Estimated time: ${formatClock(auto_analysis_time * mainline_move_length)}`,
+          `Estimated time: ${formatClock(auto_analysis_time * (auto_analysis_move_mode == 0 ? mainline_move_length : displayed_position_move_length))}`,
         ),
         m("div#autoanalysis-control.control-buttons", [
           m(
@@ -14198,6 +14244,8 @@ const App = () => {
                 startAutoAnalysis(
                   auto_analysis_time,
                   document.getElementById("autoanalysis-side").value,
+                  document.getElementById("autoanalysis-move").selectedIndex ==
+                    1,
                 );
               },
             },

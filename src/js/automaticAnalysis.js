@@ -140,7 +140,7 @@ export class AutomaticAnalysisHandler {
     function move_annotation(best_move, is_first_mover) {
       return `[%cml ${is_first_mover ? 0 : 1}B${best_move}]`;
     }
-    // is_first_mover refers to the player to move currently, not the player made the move previously
+    // current_mover_is_first_mover refers to the player to move currently, not the player made the move previously
     const current_mover_is_first_mover =
       ((this.InitialMover == "white" ? 0 : 1) + this.CurrentMoveIndex) % 2 == 0;
     const annotate_previous_move =
