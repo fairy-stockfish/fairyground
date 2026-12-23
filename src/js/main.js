@@ -1887,12 +1887,12 @@ class GameTree {
       );
     }
 
-    if (Mode == "flat") {
+    if (Mode == "flat" || Mode == "flat-half") {
       if (display_variation_selector_panel) {
         pgn_container_vnodes.push(variation_selector_panel);
       }
       return generate_pgn_div(pgn_container_vnodes);
-    } else if (Mode == "tree-flat") {
+    } else if (Mode == "tree-flat" || Mode == "tree-flat-half") {
       let stack = [];
       let level = 0;
       let current_list = [];
@@ -13035,6 +13035,15 @@ const App = () => {
                     m(
                       "option",
                       {
+                        value: "flat-half",
+                        title:
+                          "The layout is the same as plain text: From left to right, change line if no space left.  Move numbers are half move numbers.",
+                      },
+                      "Flat (Half moves)",
+                    ),
+                    m(
+                      "option",
+                      {
                         value: "grid",
                         title:
                           "Main line moves are put into grid layout, while variations moves are put into identation blocks with brackets removed.",
@@ -13076,6 +13085,15 @@ const App = () => {
                           "Variation moves are put into identation blocks, and brackets are removed.",
                       },
                       "Flat (Tree)",
+                    ),
+                    m(
+                      "option",
+                      {
+                        value: "tree-flat-half",
+                        title:
+                          "Variation moves are put into identation blocks, and brackets are removed. Move numbers are half move numbers.",
+                      },
+                      "Flat (Half moves, Tree)",
                     ),
                     m(
                       "option",
