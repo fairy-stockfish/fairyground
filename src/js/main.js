@@ -8476,6 +8476,9 @@ const App = () => {
       return;
     }
     document.getElementById("setpos").click();
+    if (analysis_mode) {
+      return;
+    }
     window.setTimeout(() => {
       go(false, false);
     }, 10);
@@ -10740,7 +10743,7 @@ const App = () => {
                   }
                   play_move = false;
                   window.setTimeout(() => {
-                    setFen(true, false);
+                    setFen(true, analysis_mode);
                   }, 10);
                 },
               },

@@ -94,7 +94,7 @@ npm run clean
 npm run cleanwithcmd
 ```
 
-Note: This will not delete `node_modules` directory.
+Note: This will only revert changes by the build command and will not delete `node_modules` directory.
 
 ### ◎ Build with custom Fairy-Stockfish
 
