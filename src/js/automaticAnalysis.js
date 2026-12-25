@@ -8,20 +8,23 @@ function AnalysisResult(Statistics, Name, DisplayAdvancedStatistics) {
   ) {
     throw TypeError();
   }
-  function display(number) {
-    return number != number ? "N/A" : number;
+  function display(number, total_moves) {
+    return (
+      number ||
+      (total_moves ? "(Dead drawn or mate in N, not computed)" : "N/A")
+    );
   }
   let comment = `Automatic Analysis Result of ${Name}:\n`;
   comment += `Best moves: ${Statistics.BestMoves}\n`;
-  comment += `Good moves: ${Statistics.GoodMoves}\n`;
+  comment += `Suboptimal moves: ${Statistics.SuboptimalMoves}\n`;
   comment += `Acceptable moves: ${Statistics.AcceptableMoves}\n`;
   comment += `Inaccuracies: ${Statistics.Inaccuracies}\n`;
   comment += `Mistakes: ${Statistics.Mistakes}\n`;
   comment += `Blunders: ${Statistics.Blunders}\n`;
   if (DisplayAdvancedStatistics) {
     comment += `--- Advanced Statistics ---\n`;
-    comment += `Accuracy: ${display(Statistics.Accuracy * 100)}\n`;
-    comment += `Average centipawn loss: ${display(Statistics.CentipawnLoss)}\n`;
+    comment += `Accuracy: ${display(Statistics.Accuracy * 100, Statistics.TotalMoves)}\n`;
+    comment += `Average centipawn loss: ${display(Statistics.CentipawnLoss, Statistics.TotalMoves)}\n`;
     comment += `Average centipawn loss on blunders: ${display(Statistics.CentipawnLossOnBlunders)}\n`;
     comment += `Average centipawn loss on mistakes: ${display(Statistics.CentipawnLossOnMistakes)}\n`;
     comment += `Average centipawn loss on inaccuracies: ${display(Statistics.CentipawnLossOnInaccuracies)}\n`;
@@ -70,7 +73,8 @@ export class AutomaticAnalysisHandler {
     this.OnAnalysisFinishedCallback = OnAnalysisFinishedCallback;
     this.Timer = null;
     this.AnalyzeOnMover = AnalyzeOnMover;
-    this.AnnotateBestMoves = false;
+    this.AnnotateAllMoves = false;
+    this.FinalMoveBoardResult = "*";
     this.AddAdvancedAnalysisStatistics = true;
     this._OnSingleMoveAnalysisFinished =
       this.OnSingleMoveAnalysisFinished.bind(this);
@@ -80,9 +84,13 @@ export class AutomaticAnalysisHandler {
   }
 
   StartAnalysis() {
+    const is_final_move_and_skipped =
+      this.CurrentMoveIndex == this.MovesToAnalyze.length &&
+      this.FinalMoveBoardResult != "*";
     this.Timer = setTimeout(
       this._OnSingleMoveAnalysisFinished,
-      this.TimePerMoveMilliseconds + this.StartTimeDelay,
+      (is_final_move_and_skipped ? 0 : this.TimePerMoveMilliseconds) +
+        this.StartTimeDelay,
     );
   }
 
@@ -157,6 +165,33 @@ export class AutomaticAnalysisHandler {
       this.CurrentMoveIndex == 0
         ? ""
         : this.MovesToAnalyze[this.CurrentMoveIndex - 1];
+    const skip_final_move =
+      this.CurrentMoveIndex == this.MovesToAnalyze.length - 1 &&
+      this.FinalMoveBoardResult != "*";
+    const is_final_move_and_skipped =
+      this.CurrentMoveIndex == this.MovesToAnalyze.length &&
+      this.FinalMoveBoardResult != "*";
+    if (is_final_move_and_skipped) {
+      if (this.FinalMoveBoardResult == "1/2-1/2") {
+        this.OnEngineEvaluationMessage(0, false, "");
+        console.log(
+          this.CurrentEvaluation.number,
+          this.CurrentEvaluation.is_mate,
+        );
+      } else if (this.FinalMoveBoardResult == "1-0") {
+        this.OnEngineEvaluationMessage(+0, true, "");
+        console.log(
+          this.CurrentEvaluation.number,
+          this.CurrentEvaluation.is_mate,
+        );
+      } else if (this.FinalMoveBoardResult == "0-1") {
+        this.OnEngineEvaluationMessage(-0, true, "");
+        console.log(
+          this.CurrentEvaluation.number,
+          this.CurrentEvaluation.is_mate,
+        );
+      }
+    }
     if (this.CurrentMoveIndex <= this.MovesToAnalyze.length) {
       let move_eval;
       const next_position_moves =
@@ -201,8 +236,8 @@ export class AutomaticAnalysisHandler {
             this.CurrentEvaluation.number,
             this.CurrentEvaluation.is_mate,
           ),
-          null,
-          this.AnnotateBestMoves
+          this.AnnotateAllMoves ? "★" : null,
+          this.AnnotateAllMoves
             ? `${text_style(6)}Best move. (Same with engine's best move)`
             : null,
           null,
@@ -219,10 +254,7 @@ export class AutomaticAnalysisHandler {
         );
         if (move_eval == "blunder") {
           this.OnNextMoveAnalysisStartedCallback(
-            analysisutil.EvaluationToString(
-              this.CurrentEvaluation.number,
-              this.CurrentEvaluation.is_mate,
-            ),
+            current_evaluation,
             "??",
             `${move_annotation(pv_best_move, !current_mover_is_first_mover)}${text_style(0)}Blunder. ${this.UCIMoveToSanMoveCallback(pv_best_move, previous_moves)} is the best move. (Evaluation: ${previous_evaluation} → ${current_evaluation})`,
             this.PreviousEvaluation.pv,
@@ -230,10 +262,7 @@ export class AutomaticAnalysisHandler {
           );
         } else if (move_eval == "mistake") {
           this.OnNextMoveAnalysisStartedCallback(
-            analysisutil.EvaluationToString(
-              this.CurrentEvaluation.number,
-              this.CurrentEvaluation.is_mate,
-            ),
+            current_evaluation,
             "?",
             `${move_annotation(pv_best_move, !current_mover_is_first_mover)}${text_style(1)}Mistake. ${this.UCIMoveToSanMoveCallback(pv_best_move, previous_moves)} is the best move. (Evaluation: ${previous_evaluation} → ${current_evaluation})`,
             this.PreviousEvaluation.pv,
@@ -241,39 +270,36 @@ export class AutomaticAnalysisHandler {
           );
         } else if (move_eval == "inaccuracy") {
           this.OnNextMoveAnalysisStartedCallback(
-            analysisutil.EvaluationToString(
-              this.CurrentEvaluation.number,
-              this.CurrentEvaluation.is_mate,
-            ),
+            current_evaluation,
             "?!",
             `${move_annotation(pv_best_move, !current_mover_is_first_mover)}${text_style(2)}Inaccuracy. ${this.UCIMoveToSanMoveCallback(pv_best_move, previous_moves)} is the best move. (Evaluation: ${previous_evaluation} → ${current_evaluation})`,
             this.PreviousEvaluation.pv,
             next_position_moves,
           );
-        } else if (
-          !this.PreviousEvaluation.is_mate &&
-          this.CurrentEvaluation.is_mate &&
-          better_side_is_first_mover == current_mover_is_first_mover
-        ) {
-          this.OnNextMoveAnalysisStartedCallback(
-            analysisutil.EvaluationToString(
-              this.CurrentEvaluation.number,
-              this.CurrentEvaluation.is_mate,
-            ),
-            null,
-            `Checkmate is now inevitable for ${better_side_is_first_mover ? "second" : "first"} mover.`,
-            null,
-            next_position_moves,
-          );
         } else {
+          let symbol = null;
+          let comment = null;
+          let pv = null;
+          if (
+            !this.PreviousEvaluation.is_mate &&
+            this.CurrentEvaluation.is_mate &&
+            better_side_is_first_mover == current_mover_is_first_mover
+          ) {
+            comment = `Checkmate is now inevitable for ${better_side_is_first_mover ? "second" : "first"} mover. ${this.UCIMoveToSanMoveCallback(pv_best_move, previous_moves)} is the best move. (Evaluation: ${previous_evaluation} → ${current_evaluation})`;
+            pv = this.PreviousEvaluation.pv;
+          }
+          if (this.AnnotateAllMoves) {
+            if (move_eval == "acceptable") {
+              symbol = "✔";
+            } else if (move_eval == "suboptimal") {
+              symbol = "✦";
+            }
+          }
           this.OnNextMoveAnalysisStartedCallback(
-            analysisutil.EvaluationToString(
-              this.CurrentEvaluation.number,
-              this.CurrentEvaluation.is_mate,
-            ),
-            null,
-            null,
-            null,
+            current_evaluation,
+            symbol,
+            comment,
+            pv,
             next_position_moves,
           );
         }
@@ -284,7 +310,8 @@ export class AutomaticAnalysisHandler {
         this.PreviousEvaluation.pv = this.CurrentEvaluation.pv;
         this.Timer = setTimeout(
           this._OnSingleMoveAnalysisFinished,
-          this.TimePerMoveMilliseconds + this.StartTimeDelay,
+          (skip_final_move ? 0 : this.TimePerMoveMilliseconds) +
+            this.StartTimeDelay,
         );
       } else {
         let comment = "";
@@ -309,7 +336,9 @@ export class AutomaticAnalysisHandler {
             this.AddAdvancedAnalysisStatistics,
           );
         }
-        this.OnAnalysisFinishedCallback(comment + "\n\n");
+        this.OnAnalysisFinishedCallback(
+          this.AnalyzeOnMover == "none" ? null : `${comment}\n\n`,
+        );
       }
     }
     this.CurrentMoveIndex++;

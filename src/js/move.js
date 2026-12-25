@@ -150,6 +150,9 @@ export const NumericAnnotationGlyphs = [
   "N",
   "!!!",
   "!??",
+  "★",
+  "✦",
+  "✔",
 ];
 export const NumericAnnotationGlyphDescriptions = [
   "Null annotation",
@@ -301,6 +304,9 @@ export const NumericAnnotationGlyphDescriptions = [
   "Novelty\nA theoretical novelty. A move in the opening that has not been played before.",
   "A rare, non-standard, hard to find brilliant move",
   "Objectively dubious, but practically dangerous — the refutation isn't easy to find, and failure to do so often leads to a swift defeat.",
+  "Best move\nThis move is the same with the best move provided by the engine.",
+  "Suboptimal move\nThis move is not the same with the best move provided by the engine, but it is either equivalent to the best move or has little negative impact on the the evaluation of the position.",
+  "Acceptable move\nThis move has a slight negative impact on the evaluation of the position, but is still acceptable and won't make one's own task harder too much.",
 ];
 
 export function ParseUCIMove(ucimove) {

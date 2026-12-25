@@ -1273,7 +1273,7 @@ class GameTree {
       let first_piece = true;
       let text_remain = [];
       if (san_move.includes("O-O")) {
-        return san_move;
+        return `${san_move}${symbols.join(" ")}`;
       }
       for (i = 0; i < san_move.length; i++) {
         ch = san_move.charCodeAt(i);
@@ -7220,7 +7220,7 @@ const App = () => {
       dropdownNotationSystem.value,
     );
     const notation_object =
-      ffishnotationobjects[notation_index < 0 ? 2 : notation_index];
+      ffishnotationobjects[notation_index < 0 ? 1 : notation_index];
     const stringified_tree = gametree.ToStringifiedMoveTree(notation_object);
     bc.onmessage = (event) => {
       const { type, data } = event.data;
@@ -8276,7 +8276,7 @@ const App = () => {
       dropdownNotationSystem[dropdownNotationSystem.selectedIndex].value,
     );
     const notation =
-      ffishnotationobjects[notation_index < 0 ? 2 : notation_index];
+      ffishnotationobjects[notation_index < 0 ? 1 : notation_index];
 
     let tmpboard = new ffish.Board(
       gametree.Variant,
@@ -8288,9 +8288,9 @@ const App = () => {
       san_moves.push(tmpboard.sanMove(mainline_move_list[i], notation));
       tmpboard.push(mainline_move_list[i]);
     }
-    if (getBoardResult(tmpboard) != "*") {
-      mainline_move_list.pop(); // Do not analyze checkmated position
-    }
+    const board_result = getBoardResult(tmpboard);
+    const move_to_analyze_count =
+      mainline_move_list.length - (board_result == "*" ? 0 : 1);
     tmpboard.delete();
 
     auto_analysis_started = true;
@@ -8327,7 +8327,7 @@ const App = () => {
           );
         }
         eval_scores.push(eval_string);
-        pAutoAnalysisEvaluationProgress.textContent = `Evaluating move "${san_moves[auto_analysis_handler.CurrentMoveIndex + 1]}"... (${auto_analysis_handler.CurrentMoveIndex + 1} / ${mainline_move_list.length + 1} moves analyzed, estimated remaining time: ${formatClock((mainline_move_list.length - auto_analysis_handler.CurrentMoveIndex) * (time + auto_analysis_handler.StartTimeDelay))})`;
+        pAutoAnalysisEvaluationProgress.textContent = `Evaluating move "${san_moves[auto_analysis_handler.CurrentMoveIndex + 1]}"... (${auto_analysis_handler.CurrentMoveIndex + 1} / ${mainline_move_list.length + 1} moves analyzed, estimated remaining time: ${formatClock((move_to_analyze_count - auto_analysis_handler.CurrentMoveIndex) * (time + auto_analysis_handler.StartTimeDelay))})`;
         if (
           auto_analysis_evaluation_history_graph instanceof
           evalhistory.EvaluationHistoryGraph
@@ -8359,8 +8359,9 @@ const App = () => {
         return san_move;
       },
       (comment) => {
-        gametree.MoveTree.RootNode.Move.TextAfter =
-          comment + gametree.MoveTree.RootNode.Move.TextAfter;
+        if (comment) {
+          gametree.MoveTree.RootNode.Move.TextAfter += comment;
+        }
         stopAutoAnalysis();
         m.redraw();
       },
@@ -8376,9 +8377,10 @@ const App = () => {
           document.getElementById("autoanalysis-evalhistory"),
         );
     }
-    auto_analysis_handler.AnnotateBestMoves =
-      document.getElementById("markbestmoves").checked;
-    pAutoAnalysisEvaluationProgress.textContent = `Evaluating move "${san_moves[0]}"... (0 / ${mainline_move_list.length + 1} moves analyzed, estimated remaining time: ${formatClock((mainline_move_list.length + 1) * (time + auto_analysis_handler.StartTimeDelay))})`;
+    auto_analysis_handler.AnnotateAllMoves =
+      document.getElementById("markallmoves").checked;
+    auto_analysis_handler.FinalMoveBoardResult = board_result;
+    pAutoAnalysisEvaluationProgress.textContent = `Evaluating move "${san_moves[0]}"... (0 / ${mainline_move_list.length + 1} moves analyzed, estimated remaining time: ${formatClock((move_to_analyze_count + 1) * (time + auto_analysis_handler.StartTimeDelay))})`;
     auto_analysis_evaluation_history_graph.SetEvaluationHistory([], []);
     auto_analysis_evaluation_history_graph.SetCurrentIndex(-1);
     document.getElementById("autoanalysis").classList.add("hidden");
@@ -13066,20 +13068,20 @@ const App = () => {
                     m(
                       "option",
                       {
-                        value: "grid-bracket",
-                        title:
-                          "Main line moves are put into grid layout, while variations moves are still flat.",
-                      },
-                      "Grid (Brackets)",
-                    ),
-                    m(
-                      "option",
-                      {
                         value: "grid-half",
                         title:
                           "Main line moves are put into grid layout, while variations moves are put into identation blocks with brackets removed. Half move per line, and move numbers are half move numbers.",
                       },
                       "Grid (Half moves)",
+                    ),
+                    m(
+                      "option",
+                      {
+                        value: "grid-bracket",
+                        title:
+                          "Main line moves are put into grid layout, while variations moves are still flat.",
+                      },
+                      "Grid (Brackets)",
                     ),
                     m(
                       "option",
@@ -14191,36 +14193,61 @@ const App = () => {
             ],
           ),
         ]),
+        m("div", [
+          m("p", "Annotate moves on player:"),
+          m(
+            "select#autoanalysis-side",
+            {
+              title:
+                "Choose which player to annotate play quality comments and marks on. Evaluations are always set for both players.",
+            },
+            [
+              m(
+                "option",
+                { value: "both", title: "Annotate moves of both players." },
+                "Both",
+              ),
+              m(
+                "option",
+                {
+                  value: "white",
+                  title: "Annotate only moves of first mover.",
+                },
+                "First mover",
+              ),
+              m(
+                "option",
+                {
+                  value: "black",
+                  title: "Annotate only moves of second mover.",
+                },
+                "Second mover",
+              ),
+              m(
+                "option",
+                {
+                  value: "none",
+                  title: "Do not annotate, only add evalaution numbers.",
+                },
+                "None",
+              ),
+            ],
+          ),
+        ]),
         m(
-          "p",
-          "Annotate moves (Add ?!, ? or ?? symbols, best moves, etc.) on which player:",
-        ),
-        m(
-          "select#autoanalysis-side",
+          "label.toggle",
           {
             title:
-              "Choose which player to annotate play quality comments and marks on. Evaluations are always set for both players.",
+              'When checked, automatic analysis will annotate play quality marks on all moves instead of only on poor moves. Additional symbols are "Best move", "Suboptimal move" and "Acceptable move".',
           },
           [
-            m("option", { value: "both" }, "Both"),
-            m("option", { value: "white" }, "First mover"),
-            m("option", { value: "black" }, "Second mover"),
-          ],
-        ),
-        m(
-          "label#label-markbestmoves.toggle",
-          {
-            title:
-              "When checked, automatic analysis will add annotations to moves that matches engine's best move. This can help you find moves that are not considered as bad moves which immediately lower your evaluation, but slowly degrade your evaluation in the game when these moves are put together.",
-          },
-          [
-            m("input[type=checkbox]#markbestmoves.box"),
-            m("span", "Annotate best moves"),
+            m("input[type=checkbox]#markallmoves.box"),
+            m("span", "Annotate best, suboptimal and acceptable moves"),
           ],
         ),
         m(
           "p#autoanalysis-estimatedtime",
-          `Estimated time: ${formatClock(auto_analysis_time * (auto_analysis_move_mode == 0 ? mainline_move_length : displayed_position_move_length))}`,
+          `Estimated time: ${formatClock((auto_analysis_time + 100) * (auto_analysis_move_mode == 0 ? mainline_move_length : displayed_position_move_length))}`,
         ),
         m("div#autoanalysis-control.control-buttons", [
           m(
@@ -18893,11 +18920,12 @@ new Module().then((loadedModule) => {
   };
 
   buttonSetEvaluation.onclick = function () {
-    if (gametree.CurrentMove.Move.TextAfter.includes("[%eval")) {
-      gametree.CurrentMove.Move.TextAfter =
-        gametree.CurrentMove.Move.TextAfter.replace(/\[\%eval.*?\]/g, "");
+    let text_after = gametree.CurrentMove.Move.TextAfter;
+    if (text_after.includes("[%eval")) {
+      text_after = text_after.replace(/\[\%eval.*?\]/g, "");
     }
-    gametree.CurrentMove.Move.TextAfter += `[%eval ${last_evaluation}]`;
+    text_after += `[%eval ${last_evaluation}]`;
+    gametree.SetTextAfterOfCurrentMove(text_after);
     updatePGNDivision();
   };
 
@@ -20538,7 +20566,7 @@ function DrawEvaluationHistoryGraph() {
   let notation_index = simplenotations.indexOf(
     dropdownNotationSystem[dropdownNotationSystem.selectedIndex].value,
   );
-  let notation = ffishnotationobjects[notation_index < 0 ? 2 : notation_index];
+  let notation = ffishnotationobjects[notation_index < 0 ? 1 : notation_index];
   let tmpboard = new ffish.Board(
     gametree.Variant,
     gametree.OriginalFEN,
@@ -20636,6 +20664,7 @@ function updateChessgroundSymbols() {
   }
   if (
     checkboxPGNShowSymbols.checked &&
+    !isBoardSetup.checked &&
     gametree.CurrentMove != gametree.MoveTree.RootNode
   ) {
     let square = moveutil.ParseUCIMove(gametree.CurrentMove.Move.Move)[1];
