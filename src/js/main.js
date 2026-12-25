@@ -14227,7 +14227,7 @@ const App = () => {
                 "option",
                 {
                   value: "none",
-                  title: "Do not annotate, only add evalaution numbers.",
+                  title: "Do not annotate, only add evaluation numbers.",
                 },
                 "None",
               ),

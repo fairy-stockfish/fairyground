@@ -554,13 +554,13 @@ export class AnalysisStatistics {
   }
 
   Calculate() {
-    const meaningful_move_marks = [];
     const evaluations = this.Evaluations.filter(
       (value) => value instanceof PositionEvaluation,
     );
+    const meaningful_move_marks = evaluations.map(() => true);
     let i = 0;
-    let last_continuous_zero_sub_sequence_start_index = 0;
-    let found_continuous_zero_sub_sequence = false;
+    let invalid_evaluation_start_index = null;
+    let invalid_end_sequence_type = "";
     let current_evaluation;
     let centipawn_loss = 0;
     let eval_num_before_clamped = 0;
@@ -568,46 +568,47 @@ export class AnalysisStatistics {
     let eval_num_before_uncapped = 0;
     let eval_num_after_uncapped = 0;
     let win_rate_loss_list = [];
-    for (i = 0; i < evaluations.length; i++) {
-      current_evaluation = evaluations[i];
-      // Ignore moves on dead drawn or forced mate (Described as "Exploitability" in https://github.com/ianfab/chess-analysis/blob/main/README.md)
 
-      // Continuous exact 0 evaluations sequence longer than 5 full moves till end of the game in evaluation history is considered as dead drawn move sequence
-      // Such sequence will be compressed into 5 full moves to reduce its weight
+    // Ignore moves on dead drawn or forced mate (Described as "Exploitability" in https://github.com/ianfab/chess-analysis/blob/main/README.md)
+    for (i = evaluations.length - 1; i >= 0; i--) {
+      current_evaluation = evaluations[i];
       if (
         current_evaluation.EvaluationNumberBestMove == 0 &&
         current_evaluation.EvaluationNumberActualMove == 0
       ) {
-        if (!found_continuous_zero_sub_sequence) {
-          last_continuous_zero_sub_sequence_start_index = i;
-          found_continuous_zero_sub_sequence = true;
+        // Continuous exact 0 evaluations sequence till end of the game in evaluation history is considered as dead drawn move sequence
+        // Such sequence will be removed
+        if (!invalid_end_sequence_type) {
+          invalid_end_sequence_type = "draw";
+        } else if (invalid_end_sequence_type != "draw") {
+          break;
         }
-        meaningful_move_marks.push(true);
-      } else {
-        found_continuous_zero_sub_sequence = false;
+        invalid_evaluation_start_index = i;
+      } else if (
+        current_evaluation.IsBestMoveMate &&
+        current_evaluation.IsActualMoveMate &&
+        current_evaluation.EvaluationNumberBestMove *
+          current_evaluation.EvaluationNumberActualMove >=
+          0
+      ) {
         // Forced mate (same side) or checkmated positions are not meaningful
-        if (
-          current_evaluation.IsBestMoveMate &&
-          current_evaluation.IsActualMoveMate &&
-          current_evaluation.EvaluationNumberBestMove *
-            current_evaluation.EvaluationNumberActualMove >=
-            0
-        ) {
-          meaningful_move_marks.push(false);
-        } else {
-          meaningful_move_marks.push(true);
+        if (!invalid_end_sequence_type) {
+          invalid_end_sequence_type = "mate";
+        } else if (invalid_end_sequence_type != "mate") {
+          break;
         }
+        invalid_evaluation_start_index = i;
+      } else {
+        break;
       }
     }
-    if (found_continuous_zero_sub_sequence) {
-      for (
-        i = last_continuous_zero_sub_sequence_start_index + 5;
-        i < evaluations.length;
-        i++
-      ) {
+    if (invalid_evaluation_start_index != null) {
+      for (i = invalid_evaluation_start_index; i < evaluations.length; i++) {
         meaningful_move_marks[i] = false;
       }
     }
+    console.log("Evaluations:", evaluations);
+    console.log("Meaningful move marks:", meaningful_move_marks);
     this.TotalMeaningfulMoves = meaningful_move_marks.filter(
       (value) => value == true,
     ).length;
