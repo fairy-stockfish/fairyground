@@ -8,7 +8,6 @@ const DiscreteMoveNumberMatcher = new RegExp("^\\d+\\.+$", "");
 const WhiteSpaceMatcher = new RegExp("[ ]+", "");
 const LineSplitterReplacer = new RegExp("\\r\\n|\\r", "g");
 const SymbolLengthSorted = ["!!", "!?", "?!", "??", "!", "?"];
-const AllTextLineSplitterMatcher = new RegExp("\\\\n", "g");
 
 export function ParseSinglePGN(PGNString) {
   if (typeof PGNString != "string") {
@@ -44,19 +43,6 @@ export function ParseSinglePGN(PGNString) {
     }
   }
   return { headers: headers, moves: movetext };
-}
-
-export function ConvertSymbolToText(Symbol) {
-  if (typeof Symbol != "string") {
-    throw TypeError();
-  }
-  let num = 0;
-  if (Symbol.startsWith("$")) {
-    num = parseInt(Symbol[1]);
-  } else {
-    num = parseInt(Symbol[0]);
-  }
-  return movelib.Symbols[num];
 }
 
 export function GetSymbolFromMove(MoveText) {

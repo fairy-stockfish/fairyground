@@ -1742,7 +1742,7 @@ class GameTree {
                 width: "20",
                 height: "20",
                 title:
-                  "This position has additional markers on the board. Click this move to view it on the mini board.",
+                  "This position has additional markers on the board. Click this move to view it on the board.",
               }),
             );
             vnode_types.push(VNODE_INLINE_OBJECT);
