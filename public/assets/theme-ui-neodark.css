@@ -31,6 +31,10 @@
   background: linear-gradient(to bottom, var(--surface), var(--surface2));
 }
 
+.title-wrapper {
+  background: linear-gradient(to bottom, var(--surface), var(--surface2));
+}
+
 div.popup {
   background-color: transparent;
   background: linear-gradient(to bottom, var(--surface), var(--surface2));
