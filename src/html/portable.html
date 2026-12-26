@@ -561,6 +561,7 @@
         --interesting-move-hover-color: #bdfd7f;
         --good-move-hover-color: #a3e8e5;
         --brilliant-move-hover-color: #a0b4f0;
+        --best-move-hover-color: #ce95ff;
       }
 
       body,
@@ -1124,6 +1125,11 @@
         color: var(--brilliant-move-color);
       }
 
+      p.main-line-first-move.nag-149,
+      p.main-line-second-move.nag-149 {
+        color: var(--best-move-color);
+      }
+
       p.main-line-first-move.nag-4.current-move,
       p.main-line-second-move.nag-4.current-move {
         color: var(--button-active-text-color);
@@ -1226,6 +1232,23 @@
         background-color: var(--button-clicked-color);
       }
 
+      p.main-line-first-move.nag-149.current-move,
+      p.main-line-second-move.nag-149.current-move {
+        color: var(--button-active-text-color);
+        background-color: var(--best-move-color);
+      }
+
+      p.main-line-first-move.nag-149.current-move:hover,
+      p.main-line-second-move.nag-149.current-move:hover {
+        background-color: var(--best-move-hover-color);
+      }
+
+      p.main-line-first-move.nag-149.current-move:active,
+      p.main-line-second-move.nag-149.current-move:active {
+        color: var(--button-clicked-text-color);
+        background-color: var(--button-clicked-color);
+      }
+
       p.main-line-text-before,
       p.main-line-text-after {
         width: 100%;
@@ -1300,6 +1323,16 @@
         background: linear-gradient(
           90deg,
           var(--brilliant-move-color),
+          var(--viewer-non-mainline-bg-color) 5%
+        );
+        padding-left: 5%;
+        width: 95%;
+      }
+
+      p.main-line-text-after.nag-149 {
+        background: linear-gradient(
+          90deg,
+          var(--best-move-color),
           var(--viewer-non-mainline-bg-color) 5%
         );
         padding-left: 5%;
