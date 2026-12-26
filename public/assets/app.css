@@ -884,6 +884,8 @@ main.app {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+  overflow-y: auto;
+  max-height: 30vh;
 }
 
 .chip {
