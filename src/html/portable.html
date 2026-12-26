@@ -553,6 +553,8 @@
         --interesting-move-color: #7cfc00;
         --good-move-color: #48d1cc;
         --brilliant-move-color: #4169e1;
+        --best-move-color: #8800ff;
+        --acceptable-move-color: #8259a6;
         --disastrous-move-hover-color: #ed899d;
         --bad-move-hover-color: #ffd27f;
         --dubious-move-hover-color: #ffeb7f;
@@ -568,7 +570,11 @@
         height: 100%;
         width: 100%;
         overflow: hidden;
-        font-family: Arial, Helvetica, sans-serif;
+        font-family:
+          "Segoe UI",
+          system-ui,
+          -apple-system,
+          sans-serif;
         font-size: min(2.5vw, 2.5vh);
         color: var(--text-color);
         background-color: var(--bg-color);
@@ -1088,134 +1094,134 @@
         background-color: var(--current-move-bg-color);
       }
 
-      p.main-line-first-move.symbol-blunder,
-      p.main-line-second-move.symbol-blunder {
+      p.main-line-first-move.nag-4,
+      p.main-line-second-move.nag-4 {
         color: var(--disastrous-move-color);
       }
 
-      p.main-line-first-move.symbol-mistake,
-      p.main-line-second-move.symbol-mistake {
+      p.main-line-first-move.nag-2,
+      p.main-line-second-move.nag-2 {
         color: var(--bad-move-color);
       }
 
-      p.main-line-first-move.symbol-dubious,
-      p.main-line-second-move.symbol-dubious {
+      p.main-line-first-move.nag-6,
+      p.main-line-second-move.nag-6 {
         color: var(--dubious-move-color);
       }
 
-      p.main-line-first-move.symbol-interesting,
-      p.main-line-second-move.symbol-interesting {
+      p.main-line-first-move.nag-5,
+      p.main-line-second-move.nag-5 {
         color: var(--interesting-move-color);
       }
 
-      p.main-line-first-move.symbol-good,
-      p.main-line-second-move.symbol-good {
+      p.main-line-first-move.nag-1,
+      p.main-line-second-move.nag-1 {
         color: var(--good-move-color);
       }
 
-      p.main-line-first-move.symbol-brilliant,
-      p.main-line-second-move.symbol-brilliant {
+      p.main-line-first-move.nag-3,
+      p.main-line-second-move.nag-3 {
         color: var(--brilliant-move-color);
       }
 
-      p.main-line-first-move.symbol-blunder.current-move,
-      p.main-line-second-move.symbol-blunder.current-move {
+      p.main-line-first-move.nag-4.current-move,
+      p.main-line-second-move.nag-4.current-move {
         color: var(--button-active-text-color);
         background-color: var(--disastrous-move-color);
       }
 
-      p.main-line-first-move.symbol-blunder.current-move:hover,
-      p.main-line-second-move.symbol-blunder.current-move:hover {
+      p.main-line-first-move.nag-4.current-move:hover,
+      p.main-line-second-move.nag-4.current-move:hover {
         background-color: var(--disastrous-move-hover-color);
       }
 
-      p.main-line-first-move.symbol-blunder.current-move:active,
-      p.main-line-second-move.symbol-blunder.current-move:active {
+      p.main-line-first-move.nag-4.current-move:active,
+      p.main-line-second-move.nag-4.current-move:active {
         color: var(--button-clicked-text-color);
         background-color: var(--button-clicked-color);
       }
 
-      p.main-line-first-move.symbol-mistake.current-move,
-      p.main-line-second-move.symbol-mistake.current-move {
+      p.main-line-first-move.nag-2.current-move,
+      p.main-line-second-move.nag-2.current-move {
         color: var(--button-active-text-color);
         background-color: var(--bad-move-color);
       }
 
-      p.main-line-first-move.symbol-mistake.current-move:hover,
-      p.main-line-second-move.symbol-mistake.current-move:hover {
+      p.main-line-first-move.nag-2.current-move:hover,
+      p.main-line-second-move.nag-2.current-move:hover {
         background-color: var(--bad-move-hover-color);
       }
 
-      p.main-line-first-move.symbol-mistake.current-move:active,
-      p.main-line-second-move.symbol-mistake.current-move:active {
+      p.main-line-first-move.nag-2.current-move:active,
+      p.main-line-second-move.nag-2.current-move:active {
         color: var(--button-clicked-text-color);
         background-color: var(--button-clicked-color);
       }
 
-      p.main-line-first-move.symbol-dubious.current-move,
-      p.main-line-second-move.symbol-dubious.current-move {
+      p.main-line-first-move.nag-6.current-move,
+      p.main-line-second-move.nag-6.current-move {
         color: var(--button-active-text-color);
         background-color: var(--dubious-move-color);
       }
 
-      p.main-line-first-move.symbol-dubious.current-move:hover,
-      p.main-line-second-move.symbol-dubious.current-move:hover {
+      p.main-line-first-move.nag-6.current-move:hover,
+      p.main-line-second-move.nag-6.current-move:hover {
         background-color: var(--dubious-move-hover-color);
       }
 
-      p.main-line-first-move.symbol-dubious.current-move:active,
-      p.main-line-second-move.symbol-dubious.current-move:active {
+      p.main-line-first-move.nag-6.current-move:active,
+      p.main-line-second-move.nag-6.current-move:active {
         color: var(--button-clicked-text-color);
         background-color: var(--button-clicked-color);
       }
 
-      p.main-line-first-move.symbol-interesting.current-move,
-      p.main-line-second-move.symbol-interesting.current-move {
+      p.main-line-first-move.nag-5.current-move,
+      p.main-line-second-move.nag-5.current-move {
         color: var(--button-active-text-color);
         background-color: var(--interesting-move-color);
       }
 
-      p.main-line-first-move.symbol-interesting.current-move:hover,
-      p.main-line-second-move.symbol-interesting.current-move:hover {
+      p.main-line-first-move.nag-5.current-move:hover,
+      p.main-line-second-move.nag-5.current-move:hover {
         background-color: var(--interesting-move-hover-color);
       }
 
-      p.main-line-first-move.symbol-interesting.current-move:active,
-      p.main-line-second-move.symbol-interesting.current-move:active {
+      p.main-line-first-move.nag-5.current-move:active,
+      p.main-line-second-move.nag-5.current-move:active {
         color: var(--button-clicked-text-color);
         background-color: var(--button-clicked-color);
       }
 
-      p.main-line-first-move.symbol-good.current-move,
-      p.main-line-second-move.symbol-good.current-move {
+      p.main-line-first-move.nag-1.current-move,
+      p.main-line-second-move.nag-1.current-move {
         color: var(--button-active-text-color);
         background-color: var(--good-move-color);
       }
 
-      p.main-line-first-move.symbol-good.current-move:hover,
-      p.main-line-second-move.symbol-good.current-move:hover {
+      p.main-line-first-move.nag-1.current-move:hover,
+      p.main-line-second-move.nag-1.current-move:hover {
         background-color: var(--good-move-hover-color);
       }
 
-      p.main-line-first-move.symbol-good.current-move:active,
-      p.main-line-second-move.symbol-good.current-move:active {
+      p.main-line-first-move.nag-1.current-move:active,
+      p.main-line-second-move.nag-1.current-move:active {
         color: var(--button-clicked-text-color);
         background-color: var(--button-clicked-color);
       }
 
-      p.main-line-first-move.symbol-brilliant.current-move,
-      p.main-line-second-move.symbol-brilliant.current-move {
+      p.main-line-first-move.nag-3.current-move,
+      p.main-line-second-move.nag-3.current-move {
         color: var(--button-active-text-color);
         background-color: var(--brilliant-move-color);
       }
 
-      p.main-line-first-move.symbol-brilliant.current-move:hover,
-      p.main-line-second-move.symbol-brilliant.current-move:hover {
+      p.main-line-first-move.nag-3.current-move:hover,
+      p.main-line-second-move.nag-3.current-move:hover {
         background-color: var(--brilliant-move-hover-color);
       }
 
-      p.main-line-first-move.symbol-brilliant.current-move:active,
-      p.main-line-second-move.symbol-brilliant.current-move:active {
+      p.main-line-first-move.nag-3.current-move:active,
+      p.main-line-second-move.nag-3.current-move:active {
         color: var(--button-clicked-text-color);
         background-color: var(--button-clicked-color);
       }
@@ -1240,7 +1246,7 @@
         border-top: none;
       }
 
-      p.main-line-text-after.symbol-blunder {
+      p.main-line-text-after.nag-4 {
         background: linear-gradient(
           90deg,
           var(--disastrous-move-color),
@@ -1250,7 +1256,7 @@
         width: 95%;
       }
 
-      p.main-line-text-after.symbol-mistake {
+      p.main-line-text-after.nag-2 {
         background: linear-gradient(
           90deg,
           var(--bad-move-color),
@@ -1260,7 +1266,7 @@
         width: 95%;
       }
 
-      p.main-line-text-after.symbol-dubious {
+      p.main-line-text-after.nag-6 {
         background: linear-gradient(
           90deg,
           var(--dubious-move-color),
@@ -1270,7 +1276,7 @@
         width: 95%;
       }
 
-      p.main-line-text-after.symbol-interesting {
+      p.main-line-text-after.nag-5 {
         background: linear-gradient(
           90deg,
           var(--interesting-move-color),
@@ -1280,7 +1286,7 @@
         width: 95%;
       }
 
-      p.main-line-text-after.symbol-good {
+      p.main-line-text-after.nag-1 {
         background: linear-gradient(
           90deg,
           var(--good-move-color),
@@ -1290,7 +1296,7 @@
         width: 95%;
       }
 
-      p.main-line-text-after.symbol-brilliant {
+      p.main-line-text-after.nag-3 {
         background: linear-gradient(
           90deg,
           var(--brilliant-move-color),
@@ -1404,6 +1410,18 @@
 
       .cg-wrap .symbol.nag-6 {
         background-color: var(--dubious-move-color);
+      }
+
+      .cg-wrap .symbol.nag-149 {
+        background-color: var(--best-move-color);
+      }
+
+      .cg-wrap .symbol.nag-150 {
+        background-color: var(--best-move-color);
+      }
+
+      .cg-wrap .symbol.nag-151 {
+        background-color: var(--acceptable-move-color);
       }
     </style>
   </head>

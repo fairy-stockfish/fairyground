@@ -211,11 +211,11 @@ function highlightSymbolOnBoard(
   for (i = 0; i < symbols.length; i++) {
     symbol = symbols[i].substring(1);
     nag = parseInt(symbol);
-    if (nag >= 1 && nag <= moveutil.Symbols.length) {
+    if (nag >= 0 && nag < moveutil.NumericAnnotationGlyphs.length) {
       symbol_element = document.createElement("p");
       symbol_element.classList.add("symbol");
       symbol_element.classList.add(`nag-${nag}`);
-      symbol_element.textContent = moveutil.Symbols[nag - 1];
+      symbol_element.textContent = moveutil.NumericAnnotationGlyphs[nag];
       new_symbol_container.appendChild(symbol_element);
     }
   }
@@ -536,7 +536,7 @@ export class ChessgroundWidget {
 
     this.FEN = InitialFEN;
     this.LastMove = "";
-    this.SymbolText = "";
+    this.Symbols = [];
     this.SymbolSquare = "";
     this.ChessgroundInstance = Chessground(
       this.BoardDivision,
@@ -662,7 +662,7 @@ export class ChessgroundWidget {
     this.ContainerWidth = ContainerWidth;
     this.ContainerHeight = ContainerHeight;
     setTimeout(() => {
-      this.ShowSymbol(this.SymbolText, this.SymbolSquare);
+      this.ShowSymbol(this.Symbols, this.SymbolSquare);
     }, 10);
   }
 
@@ -788,23 +788,23 @@ export class ChessgroundWidget {
     );
   }
 
-  ShowSymbol(SymbolText, DestinationSquare) {
-    if (typeof SymbolText != "string" || typeof DestinationSquare != "string") {
+  ShowSymbol(Symbols, DestinationSquare) {
+    if (!(Symbols instanceof Array) || typeof DestinationSquare != "string") {
       throw TypeError();
     }
-    if (moveutil.Symbols.includes(SymbolText) && DestinationSquare != "") {
-      this.SymbolText = SymbolText;
+    if (DestinationSquare != "") {
+      this.Symbols = Symbols;
       this.SymbolSquare = DestinationSquare;
       highlightSymbolOnBoard(
         this.BoardDivision,
-        [`$${moveutil.Symbols.indexOf(SymbolText) + 1}`],
+        Symbols,
         DestinationSquare,
         this.BoardWidth,
         this.BoardHeight,
         this.ChessgroundInstance.state.orientation,
       );
     } else {
-      this.SymbolText = "";
+      this.Symbols = [];
       this.SymbolSquare = "";
       highlightSymbolOnBoard(
         this.BoardDivision,
@@ -993,7 +993,7 @@ export class ChessgroundWidget {
       this.BoardWidth,
       this.BoardHeight,
     );
-    this.ShowSymbol(this.SymbolText, this.SymbolSquare);
+    this.ShowSymbol(this.Symbols, this.SymbolSquare);
   }
 
   SetOrientation(Orientation) {
@@ -1008,7 +1008,7 @@ export class ChessgroundWidget {
       this.BoardWidth,
       this.BoardHeight,
     );
-    this.ShowSymbol(this.SymbolText, this.SymbolSquare);
+    this.ShowSymbol(this.Symbols, this.SymbolSquare);
   }
 
   SetTheme(PieceTheme, BoardTheme) {

@@ -5,47 +5,47 @@ import * as gamestate from "./gamestate.js";
 // const BlankSplitter = new RegExp("[ ]+");
 const MoveTextActionPartsMatcher = new RegExp("\\[.*?\\]", "g");
 
-function SymbolToText(MoveSymbol) {
-  if (typeof MoveSymbol != "string") {
-    throw TypeError();
-  }
-  if (MoveSymbol == "?!") {
-    return "symbol-dubious";
-  } else if (MoveSymbol == "?") {
-    return "symbol-mistake";
-  } else if (MoveSymbol == "??") {
-    return "symbol-blunder";
-  } else if (MoveSymbol == "!?") {
-    return "symbol-interesting";
-  } else if (MoveSymbol == "!") {
-    return "symbol-good";
-  } else if (MoveSymbol == "!!") {
-    return "symbol-brilliant";
-  } else {
-    return "symbol-unknown";
-  }
-}
+// function SymbolToText(MoveSymbol) {
+//   if (typeof MoveSymbol != "string") {
+//     throw TypeError();
+//   }
+//   if (MoveSymbol == "?!") {
+//     return "symbol-dubious";
+//   } else if (MoveSymbol == "?") {
+//     return "symbol-mistake";
+//   } else if (MoveSymbol == "??") {
+//     return "symbol-blunder";
+//   } else if (MoveSymbol == "!?") {
+//     return "symbol-interesting";
+//   } else if (MoveSymbol == "!") {
+//     return "symbol-good";
+//   } else if (MoveSymbol == "!!") {
+//     return "symbol-brilliant";
+//   } else {
+//     return "symbol-unknown";
+//   }
+// }
 
-function SymbolDescription(MoveSymbol) {
-  if (typeof MoveSymbol != "string") {
-    throw TypeError();
-  }
-  if (MoveSymbol == "?!") {
-    return "Dubious Move (Inaccuracy)";
-  } else if (MoveSymbol == "?") {
-    return "Bad Move (Mistake)";
-  } else if (MoveSymbol == "??") {
-    return "Disastrous Move (Blunder)";
-  } else if (MoveSymbol == "!?") {
-    return "Interesting Move";
-  } else if (MoveSymbol == "!") {
-    return "Good Move";
-  } else if (MoveSymbol == "!!") {
-    return "Brilliant Move";
-  } else {
-    return "(Unknown Symbol)";
-  }
-}
+// function SymbolDescription(MoveSymbol) {
+//   if (typeof MoveSymbol != "string") {
+//     throw TypeError();
+//   }
+//   if (MoveSymbol == "?!") {
+//     return "Dubious Move (Inaccuracy)";
+//   } else if (MoveSymbol == "?") {
+//     return "Bad Move (Mistake)";
+//   } else if (MoveSymbol == "??") {
+//     return "Disastrous Move (Blunder)";
+//   } else if (MoveSymbol == "!?") {
+//     return "Interesting Move";
+//   } else if (MoveSymbol == "!") {
+//     return "Good Move";
+//   } else if (MoveSymbol == "!!") {
+//     return "Brilliant Move";
+//   } else {
+//     return "(Unknown Symbol)";
+//   }
+// }
 
 function DecompressCurrentMove(CurrentMove) {
   if (typeof CurrentMove != "string") {
@@ -460,6 +460,8 @@ export class ViewerWidget {
     ) {
       throw TypeError();
     }
+    const glyphs = moveutil.NumericAnnotationGlyphs;
+    const glyph_descriptions = moveutil.NumericAnnotationGlyphDescriptions;
     let movetree = MoveTree;
     this.MoveTree = movetree;
     this.CurrentMove = movetree.RootNode;
@@ -475,6 +477,8 @@ export class ViewerWidget {
     let element, branchelement;
     let whitetime = "",
       blacktime = "";
+    let symbol_indices;
+    let symbol_texts;
     if (IsHalfMovePerLineMode) {
       this.MoveListWrapper.classList.add("half-move-mode");
     } else {
@@ -609,25 +613,33 @@ export class ViewerWidget {
               ),
             );
           }
-          if (tokens[i].Move.Symbol) {
+          if (tokens[i].Move.Symbol.length) {
+            symbol_indices = tokens[i].Move.Symbol.map((value) =>
+              parseInt(value.slice(1)),
+            );
+            symbol_texts = symbol_indices.map((value) => glyphs[value]);
             if (tokens[i].Move.MoverRound == 0 || IsHalfMovePerLineMode) {
               currentmainmoveelement.Move1Element.textContent +=
-                tokens[i].Move.Symbol;
+                symbol_texts.join(" ");
               currentmainmoveelement.Move1Element.classList.add(
-                SymbolToText(tokens[i].Move.Symbol),
+                ...symbol_indices.map((value) => `nag-${value}`),
               );
-              currentmainmoveelement.Move1Element.title = SymbolDescription(
-                tokens[i].Move.Symbol,
-              );
+              currentmainmoveelement.Move1Element.title = symbol_indices
+                .map(
+                  (value) => `${glyphs[value]}: ${glyph_descriptions[value]}`,
+                )
+                .join("\n\n");
             } else {
               currentmainmoveelement.Move2Element.textContent +=
-                tokens[i].Move.Symbol;
+                symbol_texts.join(" ");
               currentmainmoveelement.Move2Element.classList.add(
-                SymbolToText(tokens[i].Move.Symbol),
+                ...symbol_indices.map((value) => `nag-${value}`),
               );
-              currentmainmoveelement.Move2Element.title = SymbolDescription(
-                tokens[i].Move.Symbol,
-              );
+              currentmainmoveelement.Move2Element.title = symbol_indices
+                .map(
+                  (value) => `${glyphs[value]}: ${glyph_descriptions[value]}`,
+                )
+                .join("\n\n");
             }
           }
           text = tokens[i].Move.TextAfter.replace(
@@ -642,8 +654,12 @@ export class ViewerWidget {
             element = document.createElement("p");
             element.classList.add("main-line-text-after");
             element.textContent = text;
-            if (tokens[i].Move.Symbol) {
-              element.classList.add(SymbolToText(tokens[i].Move.Symbol));
+            if (tokens[i].Move.Symbol.length) {
+              element.classList.add(
+                ...tokens[i].Move.Symbol.map(
+                  (value) => `nag-${value.slice(1)}`,
+                ),
+              );
             }
             this.MoveListWrapper.appendChild(element);
           } else if (i == tokens.length - 1) {
@@ -696,8 +712,16 @@ export class ViewerWidget {
           element.textContent =
             tokens[i].Node.AdditionalInformation.CurrentMoveSAN;
           element.classList.add("branch-move");
-          if (tokens[i].Move.Symbol) {
-            element.textContent += tokens[i].Move.Symbol;
+          if (tokens[i].Move.Symbol.length) {
+            symbol_indices = tokens[i].Move.Symbol.map((value) =>
+              parseInt(value.slice(1)),
+            );
+            element.textContent += symbol_indices
+              .map((value) => glyphs[value])
+              .join(" ");
+            element.title = symbol_indices
+              .map((value) => `${glyphs[value]}: ${glyph_descriptions[value]}`)
+              .join("\n\n");
           }
           (function (node, widget) {
             element.onclick = () => {

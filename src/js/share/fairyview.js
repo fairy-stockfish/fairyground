@@ -177,7 +177,7 @@ export class FairyView {
           BoardNotes,
           MoveNotes,
           HiddenPieces,
-          SymbolText,
+          Symbols,
           DestinationSquare,
         ) => {
           this.ChessgroundWidget.SetPosition(
@@ -196,7 +196,7 @@ export class FairyView {
             PreviousMoverRound,
             MoveNotes,
           );
-          this.ChessgroundWidget.ShowSymbol(SymbolText, DestinationSquare);
+          this.ChessgroundWidget.ShowSymbol(Symbols, DestinationSquare);
           this.ChessgroundWidget.SetTheme(this.Variant, this.Variant + "board");
         },
       )

@@ -64,7 +64,6 @@ export var ParseStringifiedGameStateInformationTree = (stringified_tree) => {
   let prev_node_id;
   let current_node = tree.RootNode;
   let nodes = [];
-  let symbol_number;
   result_headers.clear();
   for (i = 0; i < headers.length; i++) {
     token = headers[i].split("\x03");
@@ -100,12 +99,7 @@ export var ParseStringifiedGameStateInformationTree = (stringified_tree) => {
       }
       current_node.Move.TextAfter = position_information.TextAfter;
       current_node.Move.TextBefore = position_information.TextBefore;
-      for (j = 0; j < position_information.Symbols.length; j++) {
-        symbol_number = parseInt(position_information.Symbols[j].slice(1));
-        if (symbol_number >= 1 && symbol_number <= moveutil.Symbols.length) {
-          current_node.Move.Symbol = moveutil.Symbols[symbol_number - 1];
-        }
-      }
+      current_node.Move.Symbol = position_information.Symbols;
       current_node.AdditionalInformation = position_information;
       nodes.push(current_node);
     }

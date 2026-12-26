@@ -240,24 +240,30 @@ export var ParsePGNMovesToMoveTree = function (
           .replace(AllWhiteSpacePlaceHolderMatcher, " ");
       }
     } else if (content.startsWith("$")) {
-      // Only supports displaying Nunn's convention glyphs currently ($1-$6)
       if (pointer == tree.RootNode || addingvariation || aftermovenum) {
         console.warn("A numeric annotation glyph must be added after a move.");
-        continue;
-      } else if (pointer.Move.Symbol != "") {
-        console.warn("Symbol already defined for move: ", pointer.Move.Move);
         continue;
       }
       symbolnum = parseInt(content.slice(1));
       if (isNaN(symbolnum)) {
         console.warn("Illegal numeric annotation glyph: " + content);
         continue;
-      }
-      if (symbolnum < 1 || symbolnum > 6) {
+      } else if (
+        symbolnum < 0 ||
+        symbolnum >= movelib.NumericAnnotationGlyphs.length
+      ) {
         console.warn("Not supported numeric annotation glyph: " + content);
         continue;
+      } else if (pointer.Move.Symbol.includes(`$${symbolnum}`)) {
+        console.warn(
+          "Symbol ",
+          `$${symbolnum}`,
+          " already defined for move: ",
+          pointer.Move.Move,
+        );
+        continue;
       }
-      pointer.Move.SetSymbol(symbolnum);
+      pointer.Move.AddSymbol(symbolnum);
     } else if (
       content == "*" ||
       content == "1-0" ||
@@ -322,7 +328,7 @@ export var ParsePGNMovesToMoveTree = function (
         textbefore = [];
       }
       if (moveandsymbol.symbol) {
-        move.Symbol = moveandsymbol.symbol;
+        move.AddSymbolText(moveandsymbol.symbol);
       }
       board.pop();
       san_move = board.sanMove(uci_move, DisplayNotation);
