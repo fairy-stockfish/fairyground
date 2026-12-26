@@ -72,7 +72,7 @@
 #https://github.com/fairy-stockfish/fairyground/issues
 
 
-*|meridaletters,cburnettletters,lettertiles,letters,blindfold,userdefined|
+*|meridaletters,cburnettletters,lettertiles,letters,blindfold|
 |merida,cburnett|blueboard,greenboard,brownboard,purpleboard,cobaltboard
 
 seirawan|seirawan|
@@ -91,7 +91,7 @@ khans|khans|
 shinobiplus|shinobiplus|
 
 kyotoshogi|kyoto|
-shogi|portella2kanji,ryoko1kanji|shogiboard
+shogi|ryoko1kanji,portella2kanji|shogiboard
 minishogi|@shogi|minishogiboard
 cannonshogi|cannonshogi|cannonshogiboard
 torishogi|torishogi|torishogiboard

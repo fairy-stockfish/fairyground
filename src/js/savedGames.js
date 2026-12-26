@@ -1,13 +1,4 @@
-﻿if (window.fairyground) {
-} else {
-  throw TypeError(
-    'Namespace "fairyground" is not defined. Cannot transfer definitions to main page.',
-  );
-}
-
-window.fairyground.SavedGamesParsingFeature = { super: window.fairyground };
-
-const WhiteSpaceMatcher2 = new RegExp("[ ]+", "");
+﻿const WhiteSpaceMatcher2 = new RegExp("[ ]+", "");
 const LineFeedCarriageReturnMatcher2 = new RegExp("(\r\n)|(\r)", "g");
 const MateEvaluationFactor = 2147483647;
 const BracketStartMatcher = new RegExp("\\(|\\{", "");
@@ -15,6 +6,8 @@ const BracketEndMatcher = new RegExp("\\)|\\}", "");
 const MoveEvaluationCommentMatcher = new RegExp("\\!|\\?", "g");
 const MoveNumberMatcher = new RegExp("^[0-9]+\\.+$", "");
 const MoveNumberHeaderMatcher = new RegExp("^[0-9]+\\.+", "");
+const HeadingLineChangeMatcher = new RegExp("^\n+", "g");
+const TailingLineChangeMatcher = new RegExp("\n+$", "g");
 
 function RemovePGNNotes(PGNSANMove) {
   if (typeof PGNSANMove != "string") {
@@ -38,8 +31,6 @@ function RemovePGNNotes(PGNSANMove) {
   return result;
 }
 
-window.fairyground.SavedGamesParsingFeature.RemovePGNNotes = RemovePGNNotes;
-
 function RemoveSANMoveNotes(MoveList) {
   if (!Array.isArray(MoveList)) {
     throw TypeError();
@@ -53,17 +44,13 @@ function RemoveSANMoveNotes(MoveList) {
   });
 }
 
-window.fairyground.SavedGamesParsingFeature.RemoveSANMoveNotes =
-  RemoveSANMoveNotes;
-
 function SetPosition(FEN, UCIMoves, Variant, Is960, PGNString, Headers) {
   if (
     typeof FEN != "string" ||
     typeof UCIMoves != "string" ||
     typeof Variant != "string" ||
     typeof Is960 != "boolean" ||
-    typeof PGNString != "string" ||
-    typeof Headers != "string"
+    !(Headers instanceof Map)
   ) {
     throw TypeError();
   }
@@ -76,7 +63,7 @@ function SetPosition(FEN, UCIMoves, Variant, Is960, PGNString, Headers) {
     return false;
   } else if (isfischerrandommode.checked != Is960) {
     window.alert(
-      `This position has fischer random ${Is960 ? "enabled" : "disabled"}, but the current selected variant mismatches with it. ${isfischerrandommode.checked ? "Uncheck" : "Check"} "Fischer Random" before setting this position.`,
+      `This position has fischer random ${Is960 ? "enabled" : "disabled"}, but the current selected variant mismatches with it. ${isfischerrandommode.checked ? "Disable" : "Enable"} "Fischer random start position" in settings panel before setting this position.`,
     );
     return false;
   }
@@ -85,9 +72,14 @@ function SetPosition(FEN, UCIMoves, Variant, Is960, PGNString, Headers) {
   const move = document.getElementById("move");
   const setpos = document.getElementById("setpos");
   if (PGNString) {
-    pgnstring.value =
-      FEN + "\x01" + UCIMoves + "\x01" + PGNString + "\x01" + Headers;
-    pgnstring.click();
+    pgnstring.dispatchEvent(
+      new CustomEvent("setpos", {
+        detail: {
+          base_information: `${FEN}\x01${UCIMoves}\x01${PGNString}`,
+          headers: Headers,
+        },
+      }),
+    );
   } else {
     fen.value = FEN.trim();
     move.value = UCIMoves.trim();
@@ -96,99 +88,7 @@ function SetPosition(FEN, UCIMoves, Variant, Is960, PGNString, Headers) {
   return true;
 }
 
-window.fairyground.SavedGamesParsingFeature.SetPosition = SetPosition;
-
-function GetCurrentGameInformation(FFishJSLibrary) {
-  const fge = window.fairyground.BinaryEngineFeature;
-  const Variant =
-    document.getElementById("dropdown-variant").value == ""
-      ? "chess"
-      : document.getElementById("dropdown-variant").value;
-  const FEN = document.getElementById("fen").value.trim();
-  const UCIMoves = document.getElementById("move").value.trim();
-  const EngineWhite = document.getElementById("playwhite").checked;
-  const EngineBlack = document.getElementById("playblack").checked;
-  const GameEvent = "Fairy-Stockfish Playground match";
-  const Site = window.location.host;
-  const TimeoutSide = document.getElementById("timeoutside").value;
-  const Is960 = document.getElementById("isfischerrandommode").checked;
-  let whitename = "";
-  let blackname = "";
-  if (EngineWhite) {
-    if (fge.first_engine) {
-      whitename = fge.first_engine.Name;
-    } else {
-      whitename = "In browser Fairy-Stockfish";
-    }
-  } else {
-    whitename = "Human Player";
-  }
-  if (EngineBlack) {
-    if (fge.second_engine) {
-      blackname = fge.second_engine.Name;
-    } else {
-      blackname = "In browser Fairy-Stockfish";
-    }
-  } else {
-    blackname = "Human Player";
-  }
-  if (
-    FFishJSLibrary.variants().split(" ").includes(Variant) &&
-    FFishJSLibrary.validateFen(FEN, Variant, Is960) >= 0
-  ) {
-    let tmpboard = new FFishJSLibrary.Board(
-      Variant,
-      FEN == "" ? FFishJSLibrary.startingFen(Variant) : FEN,
-      Is960,
-    );
-    let moveslist = UCIMoves.split(WhiteSpaceMatcher2).slice().reverse();
-    if (moveslist.length == 1 && moveslist[0] == "") {
-    } else {
-      while (moveslist.length > 0) {
-        if (!tmpboard.push(moveslist.pop())) {
-          return null;
-        }
-      }
-    }
-    let Termination = "Normal";
-    if (
-      tmpboard.result() == "*" &&
-      tmpboard.result(true) == "*" &&
-      tmpboard.result(false) == "*"
-    ) {
-      Termination = "Unterminated";
-    }
-    let gameresult = tmpboard.result();
-    if (gameresult == "*") {
-      if (tmpboard.result(true) != "*") {
-        gameresult = tmpboard.result(true);
-      } else if (tmpboard.result(false) != "*") {
-        gameresult = tmpboard.result(true);
-      }
-    }
-    tmpboard.delete();
-    return {
-      Event: GameEvent,
-      Site: Site,
-      Date: new Date(),
-      FEN: FEN,
-      UCIMoves: UCIMoves,
-      Variant: Variant,
-      Is960: Is960,
-      FirstPlayerName: whitename,
-      SecondPlayerName: blackname,
-      Result: gameresult,
-      Termination: Termination,
-    };
-  } else {
-    return null;
-  }
-}
-
-window.fairyground.SavedGamesParsingFeature.GetCurrentGameInformation =
-  GetCurrentGameInformation;
-
-class Game {
+export class Game {
   constructor(
     Variant,
     FEN,
@@ -246,6 +146,7 @@ class Game {
     this.Evaluation = Evaluation;
     this.Termination = Termination;
     this.Is960 = Is960;
+    this.PGNHeaders = new Map();
     this.PGNString = "";
   }
 
@@ -290,9 +191,9 @@ class Game {
       const year = this.GameDate.getFullYear();
       const month = this.GameDate.getMonth() + 1;
       const day = this.GameDate.getDate();
-      const hours = this.GameDate.getHours();
-      const minutes = this.GameDate.getMinutes();
-      const seconds = this.GameDate.getSeconds();
+      // const hours = this.GameDate.getHours();
+      // const minutes = this.GameDate.getMinutes();
+      // const seconds = this.GameDate.getSeconds();
       let GameResult = this.Result;
       if (
         GameResult != "1-0" &&
@@ -310,17 +211,25 @@ class Game {
           Termination = "Normal";
         }
       }
-      result = `[Event "${this.Event}"]\n[Site "${this.Site}"]\n[Date "${year.toString() + "." + month.toString() + "." + day.toString()}"]\n`;
-      result += `[Round "${this.Round}"]\n[White "${this.FirstPlayerName}"]\n[Black "${this.SecondPlayerName}"]\n`;
-      if (this.FirstPlayerElo > 0) {
-        result += `[WhiteElo "${this.FirstPlayerElo}"]\n`;
+      if (this.PGNHeaders.size) {
+        let items = [];
+        this.PGNHeaders.forEach((value, key) => {
+          items.push(`[${key} "${value}"]`);
+        });
+        result = `${items.join("\n")}\n\n`;
+      } else {
+        result = `[Event "${this.Event}"]\n[Site "${this.Site}"]\n[Date "${year}.${month}.${day}"]\n`;
+        result += `[Round "${this.Round}"]\n[White "${this.FirstPlayerName}"]\n[Black "${this.SecondPlayerName}"]\n`;
+        if (this.FirstPlayerElo > 0) {
+          result += `[WhiteElo "${this.FirstPlayerElo}"]\n`;
+        }
+        if (this.SecondPlayerElo > 0) {
+          result += `[BlackElo "${this.SecondPlayerElo}"]\n`;
+        }
+        result += `[FEN "${tmpboard.fen()}"]\n[Result "${GameResult}"]\n[Variant "${this.Is960 ? this.Variant + "960" : this.Variant}"]\n[Termination "${Termination}"]\n\n`;
       }
-      if (this.SecondPlayerElo > 0) {
-        result += `[BlackElo "${this.SecondPlayerElo}"]\n`;
-      }
-      result += `[FEN "${tmpboard.fen()}"]\n[Result "${GameResult}"]\n[Variant "${this.Is960 ? this.Variant + "960" : this.Variant}"]\n[Termination "${Termination}"]\n\n`;
       if (this.PGNString) {
-        result += this.PGNString;
+        result += `${this.PGNString.replace(HeadingLineChangeMatcher, "").replace(TailingLineChangeMatcher, "")}\n\n`;
       } else {
         result += tmpboard.variationSan(
           this.UCIMoves.join(" "),
@@ -411,9 +320,7 @@ class Game {
   }
 }
 
-window.fairyground.SavedGamesParsingFeature.Game = Game;
-
-class PortableGameNotation {
+export class PortableGameNotation {
   constructor(FileRawText, FFishJSLibrary) {
     if (typeof FileRawText != "string" && FileRawText !== undefined) {
       throw TypeError();
@@ -454,7 +361,7 @@ class PortableGameNotation {
         Is960,
       );
       let result = "";
-      let moveslist = RemovePGNNotes(SANMoves)
+      let moveslist = RemovePGNNotes(SANMoves.replace(/\n/g, " "))
         .split(WhiteSpaceMatcher2)
         .reverse()
         .filter((val) => {
@@ -622,6 +529,7 @@ class PortableGameNotation {
     let FirstPlayerElo = 0;
     let SecondPlayerElo = 0;
     let Termination = "";
+    let Headers = new Map();
     let SANVariation = this.FFishJSLibrary.Notation.SAN;
     let ParserState = 0;
     let ParserStarts = false;
@@ -631,7 +539,7 @@ class PortableGameNotation {
       "\n",
     ).split("\n");
     for (i = 0; i < rawText.length; i++) {
-      if (rawText[i].startsWith("#") || rawText[i] == "") {
+      if (rawText[i].startsWith("#")) {
         continue;
       } else if (rawText[i].startsWith("[") && rawText[i].endsWith("]")) {
         let text = rawText[i].slice(1).slice(0, -1);
@@ -686,6 +594,7 @@ class PortableGameNotation {
                 ),
               );
               this.GameList[this.GameList.length - 1].PGNString = SANMoves;
+              this.GameList[this.GameList.length - 1].PGNHeaders = Headers;
             } else {
               let variantlist = this.FFishJSLibrary.variants().split(" ");
               if (variantlist.includes(Variant)) {
@@ -714,10 +623,12 @@ class PortableGameNotation {
             FirstPlayerElo = 0;
             SecondPlayerElo = 0;
             Termination = "";
+            Headers = new Map();
           }
           ParserState = 1;
           ParserStarts = true;
-          let item = entry[1].slice(1).slice(0, -1);
+          let item = entry[1].slice(1, -1);
+          Headers.set(entry[0], item);
           if (entry[0] == "Variant") {
             Variant = item.toLowerCase();
           } else if (entry[0] == "FEN") {
@@ -731,7 +642,9 @@ class PortableGameNotation {
           } else if (entry[0] == "Date" || entry[0] == "UTCDate") {
             let datestr = item.split(".");
             if (datestr.length != 3) {
-              console.warn(`At line ${i + 1} of PGN file: Syntax Error.`);
+              console.warn(
+                `At line ${i + 1} of PGN file: Syntax Error: Date must be in YYYY.MM.DD format and YYYY, MM, DD must be numbers.`,
+              );
               continue;
             }
             let year = parseInt(datestr[0]);
@@ -798,7 +711,9 @@ class PortableGameNotation {
         }
       } else if (ParserStarts) {
         ParserState = 0;
-        SANMoves += " " + rawText[i];
+        SANMoves += "\n" + rawText[i];
+      } else if (rawText[i] == "") {
+        continue;
       } else {
         console.warn(
           `At line ${i + 1} of PGN file: Syntax Error: A PGN file must begin with configuration entries.`,
@@ -844,6 +759,7 @@ class PortableGameNotation {
           ),
         );
         this.GameList[this.GameList.length - 1].PGNString = SANMoves;
+        this.GameList[this.GameList.length - 1].PGNHeaders = Headers;
       } else {
         let variantlist = this.FFishJSLibrary.variants().split(" ");
         if (variantlist.includes(Variant)) {
@@ -880,10 +796,7 @@ class PortableGameNotation {
   }
 }
 
-window.fairyground.SavedGamesParsingFeature.PortableGameNotation =
-  PortableGameNotation;
-
-class ExtendedPositionDescription {
+export class ExtendedPositionDescription {
   constructor(FileRawText, FFishJSLibrary) {
     if (typeof FileRawText != "string" && FileRawText !== undefined) {
       throw TypeError();
@@ -1121,17 +1034,14 @@ class ExtendedPositionDescription {
   }
 }
 
-window.fairyground.SavedGamesParsingFeature.ExtendedPositionDescription =
-  ExtendedPositionDescription;
-
-class GameDisplayTable {
+export class GameDisplayTable {
   constructor(GlobalGameList) {
     if (!Array.isArray(GlobalGameList)) {
       throw TypeError();
     }
     this.Table = document.createElement("table");
     this.Caption = document.createElement("caption");
-    this.Caption.innerText = "Total Games: 0 ┇ Games Shown: 0";
+    this.Caption.textContent = "Total Games: 0 ┇ Games Shown: 0";
     this.Table.appendChild(this.Caption);
     this.GameList = [];
     this.GlobalGameList = GlobalGameList;
@@ -1144,81 +1054,81 @@ class GameDisplayTable {
     }
     this.GameList = [];
     this.Caption = document.createElement("caption");
-    this.Caption.innerText = "Total Games: 0 ┇ Games Shown: 0";
+    this.Caption.textContent = "Total Games: 0 ┇ Games Shown: 0";
     this.Table.appendChild(this.Caption);
     let header = document.createElement("tr");
     let headerentry = document.createElement("th");
-    headerentry.innerText = "Variant";
+    headerentry.textContent = "Variant";
     headerentry.style.fontWeight = "bold";
 
     header.appendChild(headerentry);
     headerentry = document.createElement("th");
-    headerentry.innerText = "Event";
+    headerentry.textContent = "Event";
     headerentry.style.fontWeight = "bold";
 
     header.appendChild(headerentry);
     headerentry = document.createElement("th");
-    headerentry.innerText = "Site";
+    headerentry.textContent = "Site";
     headerentry.style.fontWeight = "bold";
 
     header.appendChild(headerentry);
     headerentry = document.createElement("th");
-    headerentry.innerText = "Date";
+    headerentry.textContent = "Date";
     headerentry.style.fontWeight = "bold";
 
     header.appendChild(headerentry);
     headerentry = document.createElement("th");
-    headerentry.innerText = "Round";
+    headerentry.textContent = "Round";
     headerentry.style.fontWeight = "bold";
 
     header.appendChild(headerentry);
     headerentry = document.createElement("th");
-    headerentry.innerText = "Result";
+    headerentry.textContent = "Result";
     headerentry.style.fontWeight = "bold";
 
     header.appendChild(headerentry);
     headerentry = document.createElement("th");
-    headerentry.innerText = "First Player";
+    headerentry.textContent = "First Player";
     headerentry.style.fontWeight = "bold";
 
     header.appendChild(headerentry);
     headerentry = document.createElement("th");
-    headerentry.innerText = "Elo";
+    headerentry.textContent = "Elo";
     headerentry.style.fontWeight = "bold";
 
     header.appendChild(headerentry);
     headerentry = document.createElement("th");
-    headerentry.innerText = "Second Player";
+    headerentry.textContent = "Second Player";
     headerentry.style.fontWeight = "bold";
 
     header.appendChild(headerentry);
     headerentry = document.createElement("th");
-    headerentry.innerText = "Elo";
+    headerentry.textContent = "Elo";
     headerentry.style.fontWeight = "bold";
 
     header.appendChild(headerentry);
     headerentry = document.createElement("th");
-    headerentry.innerText = "Best Move";
+    headerentry.textContent = "Best Move";
     headerentry.style.fontWeight = "bold";
 
     header.appendChild(headerentry);
     headerentry = document.createElement("th");
-    headerentry.innerText = "Supplied Move";
+    headerentry.textContent = "Supplied Move";
     headerentry.style.fontWeight = "bold";
 
     header.appendChild(headerentry);
     headerentry = document.createElement("th");
-    headerentry.innerText = "Evaluation";
+    headerentry.textContent = "Evaluation";
     headerentry.style.fontWeight = "bold";
 
     header.appendChild(headerentry);
     headerentry = document.createElement("th");
-    headerentry.innerText = "Termination";
+    headerentry.textContent = "Termination";
     headerentry.style.fontWeight = "bold";
 
     header.appendChild(headerentry);
     headerentry = document.createElement("th");
-    headerentry.innerText = "Actions";
+    headerentry.textContent = "Actions";
     headerentry.style.fontWeight = "bold";
 
     header.appendChild(headerentry);
@@ -1226,7 +1136,7 @@ class GameDisplayTable {
   }
 
   RemoveRow(GameObject) {
-    if (!Game.prototype.isPrototypeOf(GameObject)) {
+    if (!(GameObject instanceof Game)) {
       throw TypeError();
     }
     let index = this.GameList.indexOf(GameObject);
@@ -1250,62 +1160,59 @@ class GameDisplayTable {
     }
     let row = document.createElement("tr");
     let entry = document.createElement("td");
-    entry.innerText = GameObject.Variant;
-    if (GameObject.Is960) {
-      entry.innerText += " (Fischer Random)";
-    }
+    entry.textContent = `${GameObject.Variant}${GameObject.Is960 ? " (Fischer Random)" : ""}`;
 
     row.appendChild(entry);
     entry = document.createElement("td");
-    entry.innerText = GameObject.Event;
+    entry.textContent = GameObject.Event;
 
     row.appendChild(entry);
     entry = document.createElement("td");
-    entry.innerText = GameObject.Site;
+    entry.textContent = GameObject.Site;
 
     row.appendChild(entry);
     entry = document.createElement("td");
-    entry.innerText = GameObject.GameDate.toDateString();
+    entry.textContent = GameObject.GameDate.toLocaleDateString();
 
     row.appendChild(entry);
     entry = document.createElement("td");
-    entry.innerText = GameObject.Round.toString();
+    entry.textContent = GameObject.Round.toString();
 
     row.appendChild(entry);
     entry = document.createElement("td");
-    entry.innerText = GameObject.Result;
+    entry.textContent = GameObject.Result;
 
     row.appendChild(entry);
     entry = document.createElement("td");
-    entry.innerText = GameObject.FirstPlayerName;
+    entry.textContent = GameObject.FirstPlayerName;
 
     row.appendChild(entry);
     entry = document.createElement("td");
-    entry.innerText = GameObject.FirstPlayerElo;
+    entry.textContent = GameObject.FirstPlayerElo;
 
     row.appendChild(entry);
     entry = document.createElement("td");
-    entry.innerText = GameObject.SecondPlayerName;
+    entry.textContent = GameObject.SecondPlayerName;
 
     row.appendChild(entry);
     entry = document.createElement("td");
-    entry.innerText = GameObject.SecondPlayerElo;
+    entry.textContent = GameObject.SecondPlayerElo;
 
     row.appendChild(entry);
     entry = document.createElement("td");
-    entry.innerText = GameObject.BestMove;
+    entry.textContent = GameObject.BestMove;
 
     row.appendChild(entry);
     entry = document.createElement("td");
-    entry.innerText = GameObject.SuppliedMove;
+    entry.textContent = GameObject.SuppliedMove;
 
     row.appendChild(entry);
     entry = document.createElement("td");
-    entry.innerText = GameObject.Evaluation.toFixed(2);
+    entry.textContent = GameObject.Evaluation.toFixed(2);
 
     row.appendChild(entry);
     entry = document.createElement("td");
-    entry.innerText = GameObject.Termination;
+    entry.textContent = GameObject.Termination;
 
     row.appendChild(entry);
     entry = document.createElement("td");
@@ -1313,7 +1220,7 @@ class GameDisplayTable {
     let applypos = document.createElement("button");
     let applypostext = document.createTextNode("Set Position");
     applypos.appendChild(applypostext);
-    applypos.onclick = function () {
+    applypos.onclick = () => {
       if (
         SetPosition(
           GameObject.FEN,
@@ -1321,16 +1228,21 @@ class GameDisplayTable {
           GameObject.Variant,
           GameObject.Is960,
           GameObject.PGNString,
-          [
-            GameObject.Event,
-            GameObject.Site,
-            GameObject.GameDate.getTime(),
-            GameObject.Round,
-            GameObject.FirstPlayerName,
-            GameObject.SecondPlayerName,
-            GameObject.Result,
-            GameObject.Termination.toLowerCase(),
-          ].join("\x02"),
+          GameObject.PGNHeaders.size
+            ? GameObject.PGNHeaders
+            : new Map([
+                ["Event", GameObject.Event],
+                ["Site", GameObject.Site],
+                [
+                  "Date",
+                  `${GameObject.GameDate.getFullYear()}.${GameObject.GameDate.getMonth() + 1}.${GameObject.GameDate.getDate()}`,
+                ],
+                ["Round", `${GameObject.Round}`],
+                ["White", GameObject.FirstPlayerName],
+                ["Black", GameObject.SecondPlayerName],
+                ["Result", GameObject.Result],
+                ["Termination", GameObject.Termination.toLowerCase()],
+              ]),
         )
       ) {
         document.getElementById("pgnepd-close").click();
@@ -1448,7 +1360,7 @@ class GameDisplayTable {
         });
       } else if (Target == "Date") {
         this.GameList.forEach((val) => {
-          if (regexp.test(val.GameDate.toDateString())) {
+          if (regexp.test(val.GameDate.toLocaleDateString())) {
             result.push(val);
           }
         });
@@ -1516,7 +1428,7 @@ class GameDisplayTable {
         });
       } else if (Target == "Date") {
         this.GameList.forEach((val) => {
-          if (val.GameDate.toDateString().includes(Value)) {
+          if (val.GameDate.toLocaleDateString().includes(Value)) {
             result.push(val);
           }
         });
@@ -1558,9 +1470,7 @@ class GameDisplayTable {
   }
 }
 
-window.fairyground.SavedGamesParsingFeature.GameDisplayTable = GameDisplayTable;
-
-function ShowPGNOrEPDFileUI(GameList, FFishJSLibrary) {
+export function ShowPGNOrEPDFileUI(GameList, FFishJSLibrary, CurrentGame) {
   if (!Array.isArray(GameList) || FFishJSLibrary == null) {
     throw TypeError();
   }
@@ -1598,11 +1508,12 @@ function ShowPGNOrEPDFileUI(GameList, FFishJSLibrary) {
   operationdiv.style.marginBottom = "5px";
   searchdiv.style.marginBottom = "5px";
   let filetext = document.createElement("p");
-  filetext.innerText = "Select PGN/EPD:";
+  filetext.textContent = "Select PGN/EPD:";
   operationdiv.appendChild(filetext);
   let openfile = document.createElement("input");
   openfile.type = "file";
-  openfile.onchange = function (event) {
+  openfile.accept = ".pgn,.epd";
+  openfile.onchange = (event) => {
     const selected = event.currentTarget.files[0];
     if (selected) {
       const name = selected.name;
@@ -1617,7 +1528,7 @@ function ShowPGNOrEPDFileUI(GameList, FFishJSLibrary) {
         }
       }
       let reader = new FileReader();
-      reader.onload = function () {
+      reader.onload = () => {
         console.log(reader.result);
         if (name.endsWith(".pgn")) {
           let PGNObj = new PortableGameNotation(reader.result, FFishJSLibrary);
@@ -1644,7 +1555,7 @@ function ShowPGNOrEPDFileUI(GameList, FFishJSLibrary) {
   cleargames.classList.add("ripple");
   let cleargamestext = document.createTextNode("Clear List");
   cleargames.appendChild(cleargamestext);
-  cleargames.onclick = function () {
+  cleargames.onclick = () => {
     while (GameList.length > 0) {
       GameList.pop();
     }
@@ -1654,45 +1565,21 @@ function ShowPGNOrEPDFileUI(GameList, FFishJSLibrary) {
   addtolist.classList.add("ripple");
   let addtolisttext = document.createTextNode("Add Current Game To List");
   addtolist.appendChild(addtolisttext);
-  addtolist.onclick = function () {
-    const info = GetCurrentGameInformation(FFishJSLibrary);
-    if (info == null) {
-      window.alert(
-        "There are invalid FEN, moves or variant name in the current game.",
-      );
-      return;
+  addtolist.onclick = () => {
+    if (CurrentGame instanceof Game) {
+      GameList.push(CurrentGame);
+      table.InitializeTable();
+      table.AddRows(GameList);
     }
-    let gameobj = new Game(
-      info.Variant,
-      info.FEN,
-      info.UCIMoves,
-      info.Result,
-      info.Event,
-      info.Site,
-      info.Date,
-      1,
-      info.FirstPlayerName,
-      info.SecondPlayerName,
-      0,
-      0,
-      "0000",
-      "0000",
-      0.0,
-      info.Termination,
-      info.Is960,
-    );
-    GameList.push(gameobj);
-    table.InitializeTable();
-    table.AddRows(GameList);
   };
   let savetopgn = document.createElement("button");
   savetopgn.classList.add("ripple");
   let savetopgntext = document.createTextNode("Save PGN");
   savetopgn.appendChild(savetopgntext);
-  savetopgn.onclick = function () {
+  savetopgn.onclick = () => {
     let filecontent = "";
     table.GameList.forEach((val) => {
-      filecontent += `${val.ToPortableGameNotation(FFishJSLibrary)}\n`;
+      filecontent += `${val.ToPortableGameNotation(FFishJSLibrary)}\n\n`;
     });
     DownloadFile(filecontent, "PortableGameNotation.pgn", "text/plain");
   };
@@ -1700,7 +1587,7 @@ function ShowPGNOrEPDFileUI(GameList, FFishJSLibrary) {
   savetoepd.classList.add("ripple");
   let savetoepdtext = document.createTextNode("Save EPD");
   savetoepd.appendChild(savetoepdtext);
-  savetoepd.onclick = function () {
+  savetoepd.onclick = () => {
     let filecontent = "";
     table.GameList.forEach((val) => {
       filecontent += `${val.ToExtendedPositionDescription(FFishJSLibrary)}\n`;
@@ -1712,7 +1599,7 @@ function ShowPGNOrEPDFileUI(GameList, FFishJSLibrary) {
   close.id = "pgnepd-close";
   let closetext = document.createTextNode("Close");
   close.appendChild(closetext);
-  close.onclick = function () {
+  close.onclick = () => {
     document.dispatchEvent(
       new CustomEvent("uilayoutchange", { detail: { message: null } }),
     );
@@ -1797,7 +1684,7 @@ function ShowPGNOrEPDFileUI(GameList, FFishJSLibrary) {
   search.classList.add("ripple");
   let searchtext = document.createTextNode("Search");
   search.appendChild(searchtext);
-  search.onclick = function () {
+  search.onclick = () => {
     if (searchbox.value == "") {
       table.InitializeTable();
       table.AddRows(GameList);
@@ -1812,7 +1699,7 @@ function ShowPGNOrEPDFileUI(GameList, FFishJSLibrary) {
       );
     }
   };
-  searchbox.onkeyup = function (event) {
+  searchbox.onkeyup = (event) => {
     if (event.keyCode == 13) {
       search.click();
     }
@@ -1839,6 +1726,3 @@ function ShowPGNOrEPDFileUI(GameList, FFishJSLibrary) {
   );
   document.dispatchEvent(new Event("initializeripples"));
 }
-
-window.fairyground.SavedGamesParsingFeature.ShowPGNOrEPDFileUI =
-  ShowPGNOrEPDFileUI;

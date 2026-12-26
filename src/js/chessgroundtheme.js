@@ -1,4 +1,4 @@
-const PieceCharacters = [
+export const PieceCharacters = [
   "A",
   "B",
   "C",
@@ -123,6 +123,7 @@ export class ChessgroundThemeDetector {
       throw TypeError();
     }
     let i = 0,
+      j = 0,
       item,
       elem;
     this.Container = Container;
@@ -132,6 +133,7 @@ export class ChessgroundThemeDetector {
     this.ChessgroundWrapper = document.createElement("div");
     this.ChessgroundWrapper.classList.add("cg-wrap");
     this.ChessgroundWrapper.classList.add("orientation-white");
+    this.ChessgroundWrapper.classList.add("theme-detector");
     this.Orientation = "white";
     this.Board = document.createElement("cg-board");
     let coordinategroup = document.createElement("coords");
@@ -145,34 +147,47 @@ export class ChessgroundThemeDetector {
     this.ChessgroundWrapper.appendChild(coordinategroup);
     this.Wrapper.appendChild(this.ChessgroundWrapper);
     this.Pieces = [];
+    this.PieceDiagrams = [];
     this.BoardWidth = 8;
     this.BoardHeight = 8;
     this.PieceTheme = "default";
     this.BoardTheme = "defaultboard";
     for (i = 0; i < PieceCharacters.length; i++) {
-      elem = document.createElement("piece");
-      item = PieceCharacters[i];
-      if (item.startsWith("+")) {
-        elem.classList.add(`p${item[1].toLowerCase()}-piece`);
-        if (item.charCodeAt(1) >= 65 && item.charCodeAt(1) <= 90) {
-          elem.classList.add("white");
-        } else if (item.charCodeAt(1) >= 97 && item.charCodeAt(1) <= 122) {
-          elem.classList.add("black");
-        }
-      } else {
-        if (item == "*") {
-          elem.classList.add("_-piece");
-        } else {
-          elem.classList.add(`${item[0].toLowerCase()}-piece`);
-          if (item.charCodeAt(0) >= 65 && item.charCodeAt(0) <= 90) {
+      for (j = 0; j < 2; j++) {
+        elem = document.createElement("piece");
+        item = PieceCharacters[i];
+        if (item.startsWith("+")) {
+          elem.classList.add(`p${item[1].toLowerCase()}-piece`);
+          if (j) {
+            elem.classList.add("diagram");
+          }
+          if (item.charCodeAt(1) >= 65 && item.charCodeAt(1) <= 90) {
             elem.classList.add("white");
-          } else if (item.charCodeAt(0) >= 97 && item.charCodeAt(0) <= 122) {
+          } else if (item.charCodeAt(1) >= 97 && item.charCodeAt(1) <= 122) {
             elem.classList.add("black");
           }
+        } else {
+          if (item == "*") {
+            elem.classList.add("_-piece");
+          } else {
+            elem.classList.add(`${item[0].toLowerCase()}-piece`);
+            if (j) {
+              elem.classList.add("diagram");
+            }
+            if (item.charCodeAt(0) >= 65 && item.charCodeAt(0) <= 90) {
+              elem.classList.add("white");
+            } else if (item.charCodeAt(0) >= 97 && item.charCodeAt(0) <= 122) {
+              elem.classList.add("black");
+            }
+          }
         }
+        if (j) {
+          this.PieceDiagrams.push(elem);
+        } else {
+          this.Pieces.push(elem);
+        }
+        this.ChessgroundWrapper.appendChild(elem);
       }
-      this.Pieces.push(elem);
-      this.ChessgroundWrapper.appendChild(elem);
     }
     Container.appendChild(this.Wrapper);
   }
@@ -225,11 +240,11 @@ export class ChessgroundThemeDetector {
 
   GetThemes() {
     let i = 0;
-    let style = window.getComputedStyle(this.Board, "::before");
+    let style = getComputedStyle(this.Board, "::before");
     let boardimgurl = ReplaceURLCSSFunction(style.backgroundImage);
     let pieceimgurlmap = new Map();
     for (i = 0; i < PieceCharacters.length; i++) {
-      style = window.getComputedStyle(this.Pieces[i]);
+      style = getComputedStyle(this.Pieces[i]);
       pieceimgurlmap.set(
         PieceCharacters[i],
         ReplaceURLCSSFunction(style.backgroundImage),
@@ -238,10 +253,32 @@ export class ChessgroundThemeDetector {
     return { board: boardimgurl, pieces: pieceimgurlmap };
   }
 
+  GetPieceDiagrams() {
+    let i = 0;
+    let style;
+    let pieceimgurlmap = new Map();
+    for (i = 0; i < PieceCharacters.length; i++) {
+      style = getComputedStyle(this.PieceDiagrams[i]);
+      pieceimgurlmap.set(
+        PieceCharacters[i],
+        ReplaceURLCSSFunction(style.backgroundImage),
+      );
+    }
+    return pieceimgurlmap;
+  }
+
   GetInnerCoordinateColor() {
     return {
-      light: window.getComputedStyle(this.LightSquareInnerCoordinate).color,
-      dark: window.getComputedStyle(this.DarkSquareInnerCoordinate).color,
+      light: getComputedStyle(this.LightSquareInnerCoordinate).color,
+      dark: getComputedStyle(this.DarkSquareInnerCoordinate).color,
     };
+  }
+
+  GetSquareAspectRatio() {
+    return (
+      parseFloat(
+        getComputedStyle(this.Board).getPropertyValue("--square-aspect-ratio"),
+      ) || 1
+    );
   }
 }
