@@ -617,7 +617,7 @@ export class ViewerWidget {
             symbol_indices = tokens[i].Move.Symbol.map((value) =>
               parseInt(value.slice(1)),
             );
-            symbol_texts = symbol_indices.map((value) => glyphs[value]);
+            symbol_texts = symbol_indices.map((value) => glyphs[value] || "�");
             if (tokens[i].Move.MoverRound == 0 || IsHalfMovePerLineMode) {
               currentmainmoveelement.Move1Element.textContent +=
                 symbol_texts.join(" ");
@@ -626,7 +626,8 @@ export class ViewerWidget {
               );
               currentmainmoveelement.Move1Element.title = symbol_indices
                 .map(
-                  (value) => `${glyphs[value]}: ${glyph_descriptions[value]}`,
+                  (value) =>
+                    `${glyphs[value] || "�"}: ${glyph_descriptions[value]}`,
                 )
                 .join("\n\n");
             } else {
@@ -637,7 +638,8 @@ export class ViewerWidget {
               );
               currentmainmoveelement.Move2Element.title = symbol_indices
                 .map(
-                  (value) => `${glyphs[value]}: ${glyph_descriptions[value]}`,
+                  (value) =>
+                    `${glyphs[value] || "�"}: ${glyph_descriptions[value]}`,
                 )
                 .join("\n\n");
             }
@@ -717,10 +719,13 @@ export class ViewerWidget {
               parseInt(value.slice(1)),
             );
             element.textContent += symbol_indices
-              .map((value) => glyphs[value])
+              .map((value) => glyphs[value] || "�")
               .join(" ");
             element.title = symbol_indices
-              .map((value) => `${glyphs[value]}: ${glyph_descriptions[value]}`)
+              .map(
+                (value) =>
+                  `${glyphs[value] || "�"}: ${glyph_descriptions[value]}`,
+              )
               .join("\n\n");
           }
           (function (node, widget) {

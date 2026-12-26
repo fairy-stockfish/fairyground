@@ -215,7 +215,7 @@ function highlightSymbolOnBoard(
       symbol_element = document.createElement("p");
       symbol_element.classList.add("symbol");
       symbol_element.classList.add(`nag-${nag}`);
-      symbol_element.textContent = moveutil.NumericAnnotationGlyphs[nag];
+      symbol_element.textContent = moveutil.NumericAnnotationGlyphs[nag] || "�";
       new_symbol_container.appendChild(symbol_element);
     }
   }
