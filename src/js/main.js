@@ -8390,6 +8390,7 @@ const App = () => {
       auto_analysis_handler.StartAnalysis();
     }, 100);
     setTimeout(() => {
+      auto_analysis_evaluation_history_graph.XOffset = 0;
       auto_analysis_evaluation_history_graph.Draw();
     }, 200);
   };
