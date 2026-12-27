@@ -1250,20 +1250,18 @@ class GameTree {
       san_move,
       symbols,
       is_first_mover,
-      theme_detector,
+      piece_diagram_map,
     ) {
       if (
         typeof san_move != "string" ||
         !(symbols instanceof Array) ||
         typeof is_first_mover != "boolean" ||
-        !(theme_detector instanceof themeutil.ChessgroundThemeDetector)
+        !(piece_diagram_map instanceof Map)
       ) {
         throw TypeError();
       }
       const vnodes = [];
       let is_promoted = false;
-      const themes = theme_detector.GetPieceDiagrams();
-      const aspect = themedetector.GetSquareAspectRatio();
       let bg_src;
       let ch;
       let i = 0;
@@ -1286,11 +1284,11 @@ class GameTree {
           }
           start_index = end_index = i + 1;
           piece = `${first_piece && is_promoted ? "+" : ""}${String.fromCharCode(is_first_mover ? ch : ch + 32)}`;
-          bg_src = themes.get(piece);
+          bg_src = piece_diagram_map.get(piece);
           if (bg_src) {
             vnodes.push(
               m("div.piece-diagram", {
-                style: `--square-aspect-ratio:${aspect};background-image:url("${bg_src}");`,
+                style: `background-image:url("${bg_src}");`,
               }),
             );
           } else {
@@ -1368,6 +1366,7 @@ class GameTree {
         ) || 1
       : 1;
     const use_half_move_numbers = Mode.includes("half");
+    const piece_diagram_map = themedetector.GetPieceDiagrams();
 
     const VNODE_TITLE = 0;
     const VNODE_SPLITTER_START = 1;
@@ -1595,7 +1594,7 @@ class GameTree {
                     info_struct.san_move,
                     info_struct.symbols,
                     tokens[i].Move.MoverRound == 0,
-                    themedetector,
+                    piece_diagram_map,
                   )
                 : info_struct.text_content,
             ),
@@ -1657,7 +1656,7 @@ class GameTree {
                         info_struct.san_move,
                         info_struct.symbols,
                         tokens[i].Move.MoverRound == 0,
-                        themedetector,
+                        piece_diagram_map,
                       )
                     : info_struct.text_content,
                 ),
