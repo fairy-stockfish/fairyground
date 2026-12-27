@@ -163,6 +163,8 @@ function GeneratePortableHTML(
   BroadcastData,
   AppIconDataURL,
   FontAwesomeDataURL,
+  ManropeBaseDataURL,
+  ManropeExtDataURL,
   AnalysisBoardURL,
   CSSText,
   CanSaveINI,
@@ -173,6 +175,8 @@ function GeneratePortableHTML(
     typeof BroadcastData != "object" ||
     typeof AppIconDataURL != "string" ||
     typeof FontAwesomeDataURL != "string" ||
+    typeof ManropeBaseDataURL != "string" ||
+    typeof ManropeExtDataURL != "string" ||
     typeof AnalysisBoardURL != "string" ||
     typeof CSSText != "string" ||
     typeof CanSaveINI != "boolean" ||
@@ -213,7 +217,6 @@ function GeneratePortableHTML(
     ? to_literal(AnalysisBoardURL)
     : "null";
   const app_icon_data_url = to_literal(AppIconDataURL);
-  const font_awesome_data_url = FontAwesomeDataURL;
   function generate(html_text, js_text) {
     // On some browsers, String.replace is having problems with some special patterns for unknown reason.
     // We use our own implementation instead.
@@ -256,7 +259,17 @@ function GeneratePortableHTML(
       html = replace(
         html,
         "MACRO_EXPANDS_TO_FONT_AWESOME_WOFF2",
-        font_awesome_data_url,
+        FontAwesomeDataURL,
+      );
+      html = replace(
+        html,
+        "MACRO_EXPANDS_TO_MANROPE_BASE_WOFF2",
+        ManropeBaseDataURL,
+      );
+      html = replace(
+        html,
+        "MACRO_EXPANDS_TO_MANROPE_EXT_WOFF2",
+        ManropeExtDataURL,
       );
       html = replace(html, "MACRO_EXPANDS_TO_BUNDLE_PORTABLE_JS", js);
       OnFinishedCallback(html);
@@ -267,46 +280,52 @@ function GeneratePortableHTML(
   let html_text = "";
   let js_text = "";
   let finished_count = 0;
-  getFileFromServer(
-    "./portable.html",
-    (text) => {
-      html_text = text;
-      finished_count++;
-      if (finished_count == 2) {
-        generate(html_text, js_text);
-      }
-    },
-    () => {
-      html_text = null;
-      finished_count++;
-      if (finished_count == 2) {
-        generate(html_text, js_text);
-      }
-    },
-  );
-  getFileFromServer(
-    "./bundle_portable.js",
-    (text) => {
-      js_text = text;
-      finished_count++;
-      if (finished_count == 2) {
-        generate(html_text, js_text);
-      }
-    },
-    () => {
-      js_text = null;
-      finished_count++;
-      if (finished_count == 2) {
-        generate(html_text, js_text);
-      }
-    },
-  );
+  try {
+    getFileFromServer(
+      "./portable.html",
+      (text) => {
+        html_text = text;
+        finished_count++;
+        if (finished_count == 2) {
+          generate(html_text, js_text);
+        }
+      },
+      () => {
+        html_text = null;
+        finished_count++;
+        if (finished_count == 2) {
+          generate(html_text, js_text);
+        }
+      },
+    );
+    getFileFromServer(
+      "./bundle_portable.js",
+      (text) => {
+        js_text = text;
+        finished_count++;
+        if (finished_count == 2) {
+          generate(html_text, js_text);
+        }
+      },
+      () => {
+        js_text = null;
+        finished_count++;
+        if (finished_count == 2) {
+          generate(html_text, js_text);
+        }
+      },
+    );
+  } catch {
+    OnFinishedCallback(null);
+  }
 }
 
 var theme = null;
 var theme_css = null;
 var app_icon = null;
 var font_awesome_woff2 = null;
+var font_manrope_base_woff2 = null;
+var font_manrope_ext_woff2 = null;
 var piece_board_css = null;
 var fetch_failed = false;
 var can_generate_portable_html = false;
@@ -317,7 +336,14 @@ if (!theme || !/^[A-Za-z0-9_-]+$/.test(theme)) {
   theme = "dark";
 }
 const enable_portable_html_generation = () => {
-  if (theme_css != null && app_icon && font_awesome_woff2 && piece_board_css) {
+  if (
+    theme_css != null &&
+    app_icon &&
+    font_awesome_woff2 &&
+    font_manrope_base_woff2 &&
+    font_manrope_ext_woff2 &&
+    piece_board_css
+  ) {
     document.getElementById("download-portable").textContent =
       "Save portable HTML";
     can_generate_portable_html = true;
@@ -356,6 +382,26 @@ ToDataURL("./assets/fonts/FontAwesome.woff2", "font/woff2").then((data_url) => {
   }
   enable_portable_html_generation();
 });
+ToDataURL("./assets/fonts/Manrope-latin.woff2", "font/woff2").then(
+  (data_url) => {
+    if (data_url) {
+      font_manrope_base_woff2 = data_url;
+    } else {
+      fetch_failed = true;
+    }
+    enable_portable_html_generation();
+  },
+);
+ToDataURL("./assets/fonts/Manrope-latin-ext.woff2", "font/woff2").then(
+  (data_url) => {
+    if (data_url) {
+      font_manrope_ext_woff2 = data_url;
+    } else {
+      fetch_failed = true;
+    }
+    enable_portable_html_generation();
+  },
+);
 
 if (typeof sessionStorage === "undefined") {
   GoToErrorPage(
@@ -444,6 +490,8 @@ if (window.location.hash == "") {
           data,
           app_icon,
           font_awesome_woff2,
+          font_manrope_base_woff2,
+          font_manrope_ext_woff2,
           playable_link,
           `${piece_board_css}${theme_css}`,
           document.getElementById("allow-save-ini").checked,
