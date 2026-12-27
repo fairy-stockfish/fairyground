@@ -82,6 +82,11 @@ export class HeaderEditorApp {
     return !ReservedHeaders.has(Key) && this.HeaderKeys.includes(Key);
   }
 
+  ResetHeaders() {
+    this.HeaderKeys = InitialHeaders.slice();
+    this.HeaderValues = InitialHeaders.map(() => "");
+  }
+
   FromHeaderMap(HeaderMap) {
     if (!(HeaderMap instanceof Map)) {
       throw TypeError();
@@ -172,43 +177,57 @@ export class HeaderEditorApp {
             },
           }),
         ]),
-        m("div.header-actions", [
-          m(
-            "button.iconbtn",
-            {
-              type: "button",
-              title: "Delete this header.",
-              disabled: !key,
-              onclick: () => {
-                if (key) {
-                  this.RemoveHeader(key);
-                  this.Render();
-                }
-              },
-            },
-            icon("trash"),
-          ),
-          m(
-            "button.iconbtn",
-            {
-              type: "button",
-              title: "Move this header up.",
-              disabled: !key || !index,
-              onclick: () => {
-                if (key && index >= 1) {
-                  let tmp = this.HeaderKeys[index - 1];
-                  this.HeaderKeys[index - 1] = this.HeaderKeys[index];
-                  this.HeaderKeys[index] = tmp;
-                  tmp = this.HeaderValues[index - 1];
-                  this.HeaderValues[index - 1] = this.HeaderValues[index];
-                  this.HeaderValues[index] = tmp;
-                  this.Render();
-                }
-              },
-            },
-            icon("arrowup"),
-          ),
-        ]),
+        key
+          ? m("div.header-actions", [
+              m(
+                "button.iconbtn",
+                {
+                  type: "button",
+                  title: "Delete this header.",
+                  onclick: () => {
+                    if (key) {
+                      this.RemoveHeader(key);
+                      this.Render();
+                    }
+                  },
+                },
+                icon("trash"),
+              ),
+              m(
+                "button.iconbtn",
+                {
+                  type: "button",
+                  title: "Move this header up.",
+                  disabled: !index,
+                  onclick: () => {
+                    if (key && index >= 1) {
+                      let tmp = this.HeaderKeys[index - 1];
+                      this.HeaderKeys[index - 1] = this.HeaderKeys[index];
+                      this.HeaderKeys[index] = tmp;
+                      tmp = this.HeaderValues[index - 1];
+                      this.HeaderValues[index - 1] = this.HeaderValues[index];
+                      this.HeaderValues[index] = tmp;
+                      this.Render();
+                    }
+                  },
+                },
+                icon("arrowup"),
+              ),
+            ])
+          : m("div.header-actions", [
+              m(
+                "button.iconbtn",
+                {
+                  type: "button",
+                  title: "Reset all headers.",
+                  onclick: () => {
+                    this.ResetHeaders();
+                    this.Render();
+                  },
+                },
+                icon("eraser"),
+              ),
+            ]),
       );
     });
     m.render(this.Container, [
