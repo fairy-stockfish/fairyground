@@ -152,6 +152,10 @@ export class ChessgroundThemeDetector {
     this.BoardHeight = 8;
     this.PieceTheme = "default";
     this.BoardTheme = "defaultboard";
+    this.CachedTheme = null;
+    this.CachedPieceDiagrams = null;
+    this.CachedInnerCoordinateColor = null;
+    this.CachedSquareAspectRatio = null;
     for (i = 0; i < PieceCharacters.length; i++) {
       for (j = 0; j < 2; j++) {
         elem = document.createElement("piece");
@@ -194,6 +198,13 @@ export class ChessgroundThemeDetector {
 
   destructor() {}
 
+  ClearCache() {
+    this.CachedTheme = null;
+    this.CachedPieceDiagrams = null;
+    this.CachedInnerCoordinateColor = null;
+    this.CachedBoardAspectRatio = null;
+  }
+
   SetOrientation(Orientation) {
     if (typeof Orientation != "string") {
       throw TypeError();
@@ -206,6 +217,7 @@ export class ChessgroundThemeDetector {
       this.ChessgroundWrapper.classList.add("orientation-black");
     }
     this.Orientation = Orientation;
+    this.ClearCache();
   }
 
   ToggleOrientation() {
@@ -218,6 +230,7 @@ export class ChessgroundThemeDetector {
       this.ChessgroundWrapper.classList.remove("orientation-black");
       this.Orientation = "white";
     }
+    this.ClearCache();
   }
 
   SetThemes(PieceThemeTag, BoardThemeTag) {
@@ -227,6 +240,7 @@ export class ChessgroundThemeDetector {
     this.PieceTheme = PieceThemeTag;
     this.BoardTheme = BoardThemeTag;
     this.Wrapper.classList.value = `chessground-theme-detector inner ${PieceThemeTag} ${BoardThemeTag} board${this.BoardWidth}x${this.BoardHeight}`;
+    this.ClearCache();
   }
 
   SetBoardDimensions(BoardWidth, BoardHeight) {
@@ -236,9 +250,13 @@ export class ChessgroundThemeDetector {
     this.BoardWidth = BoardWidth;
     this.BoardHeight = BoardHeight;
     this.Wrapper.classList.value = `chessground-theme-detector inner ${this.PieceTheme} ${this.BoardTheme} board${BoardWidth}x${BoardHeight}`;
+    this.ClearCache();
   }
 
   GetThemes() {
+    if (this.CachedTheme) {
+      return this.CachedTheme;
+    }
     let i = 0;
     let style = getComputedStyle(this.Board, "::before");
     let boardimgurl = ReplaceURLCSSFunction(style.backgroundImage);
@@ -250,10 +268,14 @@ export class ChessgroundThemeDetector {
         ReplaceURLCSSFunction(style.backgroundImage),
       );
     }
-    return { board: boardimgurl, pieces: pieceimgurlmap };
+    this.CachedTheme = { board: boardimgurl, pieces: pieceimgurlmap };
+    return this.CachedTheme;
   }
 
   GetPieceDiagrams() {
+    if (this.CachedPieceDiagrams) {
+      return this.CachedPieceDiagrams;
+    }
     let i = 0;
     let style;
     let pieceimgurlmap = new Map();
@@ -264,21 +286,29 @@ export class ChessgroundThemeDetector {
         ReplaceURLCSSFunction(style.backgroundImage),
       );
     }
+    this.CachedPieceDiagrams = pieceimgurlmap;
     return pieceimgurlmap;
   }
 
   GetInnerCoordinateColor() {
-    return {
+    if (this.CachedInnerCoordinateColor) {
+      return this.CachedInnerCoordinateColor;
+    }
+    this.CachedInnerCoordinateColor = {
       light: getComputedStyle(this.LightSquareInnerCoordinate).color,
       dark: getComputedStyle(this.DarkSquareInnerCoordinate).color,
     };
+    return this.CachedInnerCoordinateColor;
   }
 
   GetSquareAspectRatio() {
-    return (
+    if (this.CachedSquareAspectRatio) {
+      return this.CachedSquareAspectRatio;
+    }
+    this.CachedSquareAspectRatio =
       parseFloat(
         getComputedStyle(this.Board).getPropertyValue("--square-aspect-ratio"),
-      ) || 1
-    );
+      ) || 1;
+    return this.CachedSquareAspectRatio;
   }
 }
