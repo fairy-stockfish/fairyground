@@ -30,6 +30,7 @@ export class HeaderEditorApp {
     this.Container = Container;
     this.HeaderKeys = [""];
     this.HeaderValues = [""];
+    this.Locked = false;
   }
 
   SetHeader(Key, Value, ReplaceKey = "") {
@@ -226,6 +227,18 @@ export class HeaderEditorApp {
                   },
                 },
                 icon("eraser"),
+              ),
+              m(
+                "button.iconbtn",
+                {
+                  type: "button",
+                  title: `Status: ${this.Locked ? "Locked" : "Unlocked"}\nWhen locked, headers will be kept when starting a new game or resetting / restarting current position. Otherwise headers will be reset in these cases.`,
+                  onclick: () => {
+                    this.Locked = !this.Locked;
+                    this.Render();
+                  },
+                },
+                icon(this.Locked ? "lock" : "unlock"),
               ),
             ]),
       );

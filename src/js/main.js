@@ -619,6 +619,12 @@ class GameTree {
     this.AddHistory();
   }
 
+  ClearHeaders() {
+    this.GameHeaders = new Map(
+      headereditor.InitialHeaders.map((key) => [key, ""]),
+    );
+  }
+
   ClearComments() {
     let pointer = this.MoveTree.RootNode;
     let stack = [];
@@ -18140,6 +18146,9 @@ new Module().then((loadedModule) => {
     textFen.value = "";
     textMoves.value = "";
     gametree.ClearMoves();
+    if (!header_editor.Locked) {
+      gametree.ClearHeaders();
+    }
     gametree.ClearHistory();
     dropdownPositionVariantType.selectedIndex = 0;
     dropdownPositionVariantType.onchange();
@@ -18149,6 +18158,9 @@ new Module().then((loadedModule) => {
   buttonRestart.onclick = function () {
     textMoves.value = "";
     gametree.ClearMoves();
+    if (!header_editor.Locked) {
+      gametree.ClearHeaders();
+    }
     gametree.ClearHistory();
     buttonSetFen.click();
   };
