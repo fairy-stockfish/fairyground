@@ -98,8 +98,8 @@ export class FairyView {
     let date = Config.PGNHeaders.get("Date");
     let site = Config.PGNHeaders.get("Site") || "";
     this.Title = Config.PGNHeaders.get("Event") || "Game";
-    if (date) {
-      this.Title += " on " + date;
+    if (date && new Date(date).getTime()) {
+      this.Title += ` on ${date}`;
     }
     this.WhiteName = Config.PGNHeaders.get("White") || "Unknown";
     this.BlackName = Config.PGNHeaders.get("Black") || "Unknown";
