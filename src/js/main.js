@@ -13878,7 +13878,7 @@ const App = () => {
             "label#label-keepaspectratio.toggle",
             {
               title:
-                "When checked, the image will be generated with all squares keep 1:1 ratio according to image width. Image height is ignored in this case.",
+                "When checked, the image will be generated with all squares keep aspect ratio provided by current theme. Image height is ignored in this case.",
             },
             [
               m("input[type=checkbox]#keepaspectratio.box", {
@@ -16266,6 +16266,7 @@ function GenerateBoardImage(
   let dimensions = getDimensions(board);
   let asseturl = themedetector.GetThemes();
   let coordcolors = themedetector.GetInnerCoordinateColor();
+  let default_square_aspect = themedetector.GetSquareAspectRatio();
   let moves = gametree.GetMoveListOfMove(gametree.CurrentMove);
   let representativepieces = getRepresentativePiece();
   let tmpboard = new ffish.Board(
@@ -16313,7 +16314,9 @@ function GenerateBoardImage(
       if (checkboxShowPlayerInformation.checked) {
         displayheight += 2;
       }
-      imageheight = (imagewidth / dimensions.width) * displayheight;
+      imageheight =
+        ((imagewidth / dimensions.width) * displayheight) /
+        default_square_aspect;
     }
     imageutil.GenerateBoardImage(
       fen,

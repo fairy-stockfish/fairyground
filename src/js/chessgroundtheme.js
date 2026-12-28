@@ -202,7 +202,7 @@ export class ChessgroundThemeDetector {
     this.CachedTheme = null;
     this.CachedPieceDiagrams = null;
     this.CachedInnerCoordinateColor = null;
-    this.CachedBoardAspectRatio = null;
+    this.CachedSquareAspectRatio = null;
   }
 
   SetOrientation(Orientation) {
