@@ -4,8 +4,6 @@ import * as chessgroundwidget from "./chessground.js";
 import * as viewerwidget from "./viewer.js";
 import * as gameinfowidget from "./gameinfo.js";
 import * as titlewidget from "./title.js";
-// import * as themeutil from "./chessgroundtheme.js";
-// import * as imgutil from "./image.js";
 
 export class FairyViewConfig {
   constructor(
