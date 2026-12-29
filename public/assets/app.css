@@ -1929,7 +1929,7 @@ button.inioption {
   gap: 5px;
   background-color: var(--surface);
   border: 1px solid var(--border2);
-  padding: 5px;
+  padding: 10px;
   border-radius: 10px;
   box-shadow: 0 2px 8px var(--border2);
 }

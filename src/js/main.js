@@ -1875,7 +1875,7 @@ class GameTree {
 
     if (display_variation_selector_panel) {
       variation_selector_panel = m("div.variation-selector-panel", [
-        m("span.label", "Variation moves:"),
+        m("span.label", "Variation moves"),
         m("div.variation-moves-panel", variation_move_vnodes),
       ]);
     }
