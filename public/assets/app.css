@@ -1950,6 +1950,21 @@ button.inioption {
   align-items: center;
 }
 
+#pgndiv .puzzle-note {
+  white-space: pre-wrap;
+  font-size: 13px;
+  overflow-wrap: break-word;
+  width: 100%;
+}
+
+#pgndiv .puzzle-actions {
+  width: 100%;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
 .fenrow {
   display: flex;
   align-items: center;

@@ -304,6 +304,7 @@ const PgnDivThrottleDurationMs = 100;
 let PgnDivThrottleStartTime = 0;
 let PgnDivCalledDuringThrottle = false;
 let PgnDivDisableAutoScrollOnPositionChange = false;
+let pgn_div_mode = 0;
 var i = 0;
 const WHITE = true;
 const BLACK = false;
@@ -2126,6 +2127,214 @@ class GameTree {
       }
       return generate_pgn_div(pgn_container_vnodes);
     }
+  }
+
+  ToPuzzleDiv(Side) {
+    if (typeof Side != "string") {
+      throw TypeError();
+    }
+    const vnodes = [];
+    let tmpboard = new ffish.Board(this.Variant, this.OriginalFEN, this.Is960);
+    tmpboard.pushMoves(this.GetMoveListOfMove(this.CurrentMove));
+    const current_mover = tmpboard.turn() ? "white" : "black";
+    tmpboard.delete();
+    let is_correct = true;
+    const text_after = this.CurrentMove.Move.TextAfter.replace(
+      MoveTextActionPartsMatcher,
+      "",
+    ).trim();
+    if (this.CurrentMove.PreviousNode) {
+      is_correct =
+        this.CurrentMove.PreviousNode.NextNodes.indexOf(this.CurrentMove) == 0;
+    }
+    if (is_correct) {
+      if (this.CurrentMove.NextNodes.length > 0) {
+        if (Side == "both" || Side == current_mover) {
+          vnodes.push(
+            m(
+              "p.puzzle-note",
+              text_after ||
+                `Find the best move in this position. (${current_mover == "white" ? "First" : "Second"} mover to move)`,
+            ),
+            m("div.puzzle-actions", [
+              m(
+                "button.sm",
+                {
+                  type: "button",
+                  onclick: () => {
+                    const next_move = this.CurrentMove.NextNodes[0].Move.Move;
+                    const origin = moveutil.ParseUCIMove(next_move)[0];
+                    const color = current_mover;
+                    if (origin) {
+                      if (origin.includes("@")) {
+                        let role = "";
+                        if (origin.startsWith("+")) {
+                          role = `p${origin.charAt(1).toLowerCase()}-piece`;
+                        } else {
+                          role = `${origin.charAt(0).toLowerCase()}-piece`;
+                        }
+                        chessground.selectPocket({
+                          role: role,
+                          color: color,
+                        });
+                      } else {
+                        chessground.selectSquare(
+                          convertSquareToChessgroundXKey(origin),
+                        );
+                      }
+                    }
+                  },
+                },
+                "Show hint",
+              ),
+              m(
+                "button.sm",
+                {
+                  type: "button",
+                  onclick: () => {
+                    const next_move = this.CurrentMove.NextNodes[0].Move.Move;
+                    chessground.unselect();
+                    highlightMoveOnBoard(
+                      [current_mover == "white"],
+                      chessground,
+                      [next_move],
+                      ["blue"],
+                      ["TopRight"],
+                      true,
+                    );
+                  },
+                },
+                "Show answer",
+              ),
+            ]),
+          );
+        } else {
+          if (this.CurrentMove.PreviousNode) {
+            vnodes.push(
+              m(
+                "p.puzzle-note",
+                text_after ||
+                  'Correct move. Click "Continue" to continue the puzzle.',
+              ),
+              m("div.puzzle-actions", [
+                m(
+                  "button.sm",
+                  {
+                    type: "button",
+                    onclick: () => {
+                      textMoves.value =
+                        `${textMoves.value} ${this.CurrentMove.NextNodes[0].Move.Move}`.trim();
+                      buttonSetFen.click();
+                    },
+                  },
+                  "Continue",
+                ),
+              ]),
+            );
+          } else {
+            vnodes.push(
+              m(
+                "p.puzzle-note",
+                text_after || 'Click "Start" to start the puzzle.',
+              ),
+              m("div.puzzle-actions", [
+                m(
+                  "button.sm",
+                  {
+                    type: "button",
+                    onclick: () => {
+                      textMoves.value =
+                        `${textMoves.value} ${this.CurrentMove.NextNodes[0].Move.Move}`.trim();
+                      buttonSetFen.click();
+                    },
+                  },
+                  "Start",
+                ),
+              ]),
+            );
+          }
+        }
+      } else {
+        vnodes.push(
+          m(
+            "p.puzzle-note",
+            text_after ||
+              'Puzzle cleared. Click "Restart puzzle" to restart this puzzle. If you loaded a study PGN, click "PGN/EPD library" to start next chapter.',
+          ),
+          m("div.puzzle-actions", [
+            m(
+              "button.sm",
+              {
+                type: "button",
+                onclick: () => {
+                  textMoves.value = "";
+                  buttonSetFen.click();
+                },
+              },
+              "Restart puzzle",
+            ),
+          ]),
+        );
+      }
+    } else {
+      if (Side == "both" || Side != current_mover) {
+        vnodes.push(
+          m(
+            "p.puzzle-note",
+            text_after || 'Wrong move. Click "Retry" to retry.',
+          ),
+          m("div.puzzle-actions", [
+            m(
+              "button.sm",
+              {
+                type: "button",
+                onclick: () => {
+                  textMoves.value = textMoves.value
+                    .split(" ")
+                    .slice(0, -1)
+                    .join(" ");
+                  buttonSetFen.click();
+                },
+              },
+              "Retry",
+            ),
+          ]),
+        );
+      } else {
+        vnodes.push(
+          m(
+            "p.puzzle-note",
+            text_after ||
+              'You browsed to somewhere else. Click "Back" to go back to the puzzle.',
+          ),
+          m("div.puzzle-actions", [
+            m(
+              "button.sm",
+              {
+                type: "button",
+                onclick: () => {
+                  textMoves.value = textMoves.value
+                    .split(" ")
+                    .slice(0, -1)
+                    .join(" ");
+                  buttonSetFen.click();
+                },
+              },
+              "Back",
+            ),
+          ]),
+        );
+      }
+    }
+    return m(
+      "div#pgndiv.board-display-san",
+      {
+        oncontextmenu: (e) => {
+          e.preventDefault();
+        },
+      },
+      vnodes,
+    );
   }
 }
 
@@ -9446,7 +9655,7 @@ const App = () => {
         ]),
         m(
           "div#pgn-operation-container.pgntools",
-          { hidden: !advanced_pgn_mode || game_started },
+          { hidden: !advanced_pgn_mode || pgn_div_mode != 0 || game_started },
           [
             m("div.row", [
               m("span.label", "PGN tools"),
@@ -13031,6 +13240,53 @@ const App = () => {
                 ],
               ),
               m("div.setting", { hidden: !advanced_pgn_mode }, [
+                m("span", "Display mode"),
+                m(
+                  "select#pgndisplaymode.sm",
+                  {
+                    title:
+                      'Choose the display mode of move list panel.\nNote: This option will always be set to "Editor" when fairyground is opened, because when a fresh page starts the variation tree is empty which makes modes other than editor meaningless.',
+                    // This is not remembered because when a fresh page starts the move tree is empty,
+                    // which is meaningless for puzzle mode.
+                    // onchange: () => {
+                    //   localStorage.setItem(
+                    //     "PGNMode",
+                    //     document.getElementById("pgndisplaymode").selectedIndex,
+                    //   );
+                    // },
+                  },
+                  [
+                    m(
+                      "option",
+                      {
+                        value: "editor",
+                        title:
+                          "The whole variation tree and PGN tools are visible.",
+                      },
+                      "Editor",
+                    ),
+                    m(
+                      "option",
+                      {
+                        value: "puzzle",
+                        title:
+                          "Variation tree and PGN tools are hidden. Display text after current move (or default puzzle notes if not present) together with puzzle action buttons at first mover's perspective.",
+                      },
+                      "Puzzle (First mover perspective)",
+                    ),
+                    m(
+                      "option",
+                      {
+                        value: "puzzle",
+                        title:
+                          "Variation tree and PGN tools are hidden. Display text after current move (or default puzzle notes if not present) together with puzzle action buttons at second mover's perspective.",
+                      },
+                      "Puzzle (Second mover perspective)",
+                    ),
+                  ],
+                ),
+              ]),
+              m("div.setting", { hidden: !advanced_pgn_mode }, [
                 m("span", "Display style"),
                 m(
                   "select#pgnstyle.sm",
@@ -14649,6 +14905,7 @@ const buttonAnalyzeRecommendedMove = document.getElementById(
   "analyze-recommended",
 );
 const divPgnContainer = document.getElementById("pgn-container");
+const dropdownPGNDisplayMode = document.getElementById("pgndisplaymode");
 const dropdownPGNStyle = document.getElementById("pgnstyle");
 const checkboxPGNShowHeaders = document.getElementById("pgnshowheaders");
 const checkboxPGNShowSymbols = document.getElementById("pgnshowsymbols");
@@ -15067,7 +15324,7 @@ function convertChessgroundXKeyToSquare(key) {
     "o",
     "p",
   ];
-  return key.charAt(0) + (ranks.indexOf(key.charAt(1)) + 1).toString();
+  return `${key.charAt(0)}${ranks.indexOf(key.charAt(1)) + 1}`;
 }
 
 function DownloadFile(content, fileName, mimeType) {
@@ -15117,7 +15374,7 @@ function convertSquareToChessgroundXKey(square) {
     "o",
     "p",
   ];
-  return square.charAt(0) + ranks[parseInt(square.substring(1)) - 1];
+  return `${square.charAt(0)}${ranks[parseInt(square.slice(1)) - 1]}`;
 }
 
 function getPieceRoles(pieceLetters) {
@@ -16641,7 +16898,7 @@ function filterMoves(
   return result;
 }
 
-function highlightSymbolOnBoard(
+function showSymbolOnBoard(
   cg_wrap,
   symbols,
   square,
@@ -18944,6 +19201,12 @@ new Module().then((loadedModule) => {
     updatePGNDivision();
   };
 
+  dropdownPGNDisplayMode.addEventListener("change", () => {
+    pgn_div_mode = dropdownPGNDisplayMode.selectedIndex;
+    updatePGNDivision();
+    m.redraw();
+  });
+
   dropdownPGNStyle.addEventListener("change", () => {
     updatePGNDivision();
   });
@@ -19989,7 +20252,7 @@ function getPgn(board) {
   }
 }
 
-function getPgnDiv(board) {
+function getPgnDiv(board, mode) {
   let notationindex = simplenotations.indexOf(
     dropdownNotationSystem[dropdownNotationSystem.selectedIndex].value,
   );
@@ -20043,14 +20306,18 @@ function getPgnDiv(board) {
       buttonMoveTreeTermination.disabled =
       buttonMoveTreeBoardDiagram.disabled =
         false;
-    return gametree.ToPGNDiv(
-      ffishnotationobjects[notationindex],
-      dropdownPGNStyle[dropdownPGNStyle.selectedIndex].value,
-      chessground.state.orientation,
-      checkboxPGNShowHeaders.checked,
-      checkboxPGNShowVariationSelector.checked,
-      checkboxPGNShowPieceDiagrams.checked,
-    );
+    if (mode == 1 || mode == 2) {
+      return gametree.ToPuzzleDiv(mode == 1 ? "white" : "black");
+    } else {
+      return gametree.ToPGNDiv(
+        ffishnotationobjects[notationindex],
+        dropdownPGNStyle[dropdownPGNStyle.selectedIndex].value,
+        chessground.state.orientation,
+        checkboxPGNShowHeaders.checked,
+        checkboxPGNShowVariationSelector.checked,
+        checkboxPGNShowPieceDiagrams.checked,
+      );
+    }
   }
 }
 
@@ -20638,7 +20905,7 @@ function updatePGNDivision(auto_scroll = false, force_update = false) {
     Date.now() - PgnDivThrottleStartTime > PgnDivThrottleDurationMs
   ) {
     if (isAdvPGNMode.checked) {
-      m.render(labelPgn, getPgnDiv(board));
+      m.render(labelPgn, getPgnDiv(board, pgn_div_mode));
     } else {
       m.render(labelPgn, m("div.pgn-text", [getPgn(board) ?? ""]));
     }
@@ -20685,7 +20952,7 @@ function updateChessgroundSymbols() {
     let square = moveutil.ParseUCIMove(gametree.CurrentMove.Move.Move)[1];
     if (square) {
       let dimensions = getDimensions(board);
-      highlightSymbolOnBoard(
+      showSymbolOnBoard(
         chessgroundEl,
         gametree.CurrentMove.Move.Symbol,
         square,
@@ -20695,7 +20962,7 @@ function updateChessgroundSymbols() {
       );
     }
   } else {
-    highlightSymbolOnBoard(
+    showSymbolOnBoard(
       chessgroundEl,
       [],
       "a1",

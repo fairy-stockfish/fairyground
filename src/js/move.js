@@ -449,6 +449,7 @@ export class Move {
     this.TextBefore = "";
     this.TextAfter = "";
     this.HalfMoveNumber = Math.floor(HalfMoveNumber);
+    // Mover round is the one who made this move, not the one to move. 0 = first mover, 1 = second mover.
     this.MoverRound = Math.floor(MoverRound);
     this.HideSubsequentMoves = false;
     this.Valid =
