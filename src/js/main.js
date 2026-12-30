@@ -17918,7 +17918,7 @@ new Module().then((loadedModule) => {
   buttonMoveTreeMarkers.onclick = function () {
     if (!buttonMoveTreeMarkers.disabled) {
       gametree.CurrentMove.Move.TextAfter =
-        gametree.CurrentMove.Move.TextAfter.replace(/\[%c(a|s)l.*?\]/g, "");
+        gametree.CurrentMove.Move.TextAfter.replace(/\[%c(a|s)l .*?\]/g, "");
       let boardmarkers = convertChessgroundHighlightsToBoardMarkers(
         chessground,
         false,
@@ -19285,7 +19285,7 @@ new Module().then((loadedModule) => {
     let result = GameResults[dropdownPGNResult.selectedIndex];
     let termination = GameTerminations[dropdownPGNTermination.selectedIndex];
     gametree.CurrentMove.Move.TextAfter =
-      gametree.CurrentMove.Move.TextAfter.replace(/\[%end.*?\]/g, "");
+      gametree.CurrentMove.Move.TextAfter.replace(/\[%end .*?\]/g, "");
     if (termination != "undefined") {
       gametree.SetTextAfterOfCurrentMove(
         gametree.CurrentMove.Move.TextAfter + `[%end ${result},${termination}]`,
@@ -19382,10 +19382,10 @@ new Module().then((loadedModule) => {
   };
 
   buttonSetEvaluation.onclick = function () {
-    let text_after = gametree.CurrentMove.Move.TextAfter;
-    if (text_after.includes("[%eval")) {
-      text_after = text_after.replace(/\[\%eval.*?\]/g, "");
-    }
+    let text_after = gametree.CurrentMove.Move.TextAfter.replace(
+      /\[\%eval .*?\]/g,
+      "",
+    );
     text_after += `[%eval ${last_evaluation}]`;
     gametree.SetTextAfterOfCurrentMove(text_after);
     updatePGNDivision();
@@ -19393,10 +19393,10 @@ new Module().then((loadedModule) => {
 
   buttonPuzzleSettingsSave.onclick = function () {
     const description = inputPuzzleSettingsPositionName.value;
-    let text_after = gametree.CurrentMove.Move.TextAfter;
-    if (text_after.includes("[%puzzle")) {
-      text_after = text_after.replace(/\[\%puzzle.*?\]/g, "");
-    }
+    let text_after = gametree.CurrentMove.Move.TextAfter.replace(
+      /\[\%puzzle .*?\]/g,
+      "",
+    );
     if (checkboxPuzzleSettingsIsCorrect.checked) {
       text_after += description
         ? `[%puzzle true;${description}]`
