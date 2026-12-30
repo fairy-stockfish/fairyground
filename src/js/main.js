@@ -650,6 +650,23 @@ class GameTree {
     this.AddHistory();
   }
 
+  Clean() {
+    let pointer = this.MoveTree.RootNode;
+    this.UpdateHistory();
+    while (true) {
+      pointer.Move.TextBefore = "";
+      pointer.Move.TextAfter = "";
+      pointer.Move.Symbol = [];
+      if (pointer.NextNodes.length) {
+        pointer.NextNodes = [pointer.NextNodes[0]];
+        pointer = pointer.NextNodes[0];
+      } else {
+        break;
+      }
+    }
+    this.AddHistory();
+  }
+
   SetCurrentMoveToMainBranch() {
     if (
       this.CurrentMove != this.MoveTree.RootNode ||
@@ -1336,6 +1353,7 @@ class GameTree {
     let parsedtext;
     let boardmarkers = "";
     let movemarkers = "";
+    let puzzle_notes = "";
     let hidesubsequentmovelevel = 0;
     let glyph = 0;
     let glyph_texts = [];
@@ -1699,6 +1717,7 @@ class GameTree {
           evalstr = parsedtext.get("eval") ?? "";
           text_css = parsedtext.get("css") ?? "";
           move_css = parsedtext.get("mcss");
+          puzzle_notes = parsedtext.get("puzzle");
           if (i > 0 && move_css) {
             pgn_container_vnodes[pgn_container_vnodes.length - 1].attrs.style =
               move_css;
@@ -1752,6 +1771,20 @@ class GameTree {
               }),
             );
             vnode_types.push(VNODE_INLINE_OBJECT);
+          }
+          if (puzzle_notes) {
+            if (puzzle_notes == "true" || puzzle_notes.startsWith("true;")) {
+              pgn_container_vnodes.push(
+                m("img.has-puzzle-note-sign", {
+                  src: "./assets/images/pgn/puzzle-correct.svg",
+                  width: "20",
+                  height: "20",
+                  title:
+                    "This position is marked as correct move of previous position in puzzle. Click puzzle editor to view or edit puzzle settings.",
+                }),
+              );
+              vnode_types.push(VNODE_INLINE_OBJECT);
+            }
           }
           if (gameresult != "*") {
             if (terminationstr.length == 2) {
@@ -2139,16 +2172,69 @@ class GameTree {
     const current_mover = tmpboard.turn() ? "white" : "black";
     tmpboard.delete();
     let is_correct = true;
+    let next_position;
+    let i = 0;
+    let parsed_text;
+    let puzzle_action;
+    let use_default_correct_move = true;
     const text_after = this.CurrentMove.Move.TextAfter.replace(
       MoveTextActionPartsMatcher,
       "",
     ).trim();
-    if (this.CurrentMove.PreviousNode) {
-      is_correct =
-        this.CurrentMove.PreviousNode.NextNodes.indexOf(this.CurrentMove) == 0;
+    const parent_node = this.CurrentMove.ParentNode();
+    if (parent_node) {
+      for (i = 0; i < parent_node.NextNodes.length; i++) {
+        parsed_text = moveutil.ParseTextActions(
+          parent_node.NextNodes[i].Move.TextAfter,
+        );
+        puzzle_action = parsed_text.get("puzzle");
+        if (puzzle_action) {
+          const puzzle_action_parts = puzzle_action.split(";");
+          if (puzzle_action_parts[0] == "true") {
+            use_default_correct_move = false;
+            break;
+          }
+        }
+      }
+      parsed_text = moveutil.ParseTextActions(this.CurrentMove.Move.TextAfter);
+      puzzle_action = parsed_text.get("puzzle");
+      if (use_default_correct_move) {
+        is_correct = parent_node.NextNodes.indexOf(this.CurrentMove) == 0;
+      } else if (puzzle_action) {
+        const puzzle_action_parts = puzzle_action.split(";");
+        is_correct = puzzle_action_parts[0] == "true";
+        if (puzzle_action_parts.length > 2) {
+          next_position = puzzle_action_parts[2];
+        }
+      } else {
+        is_correct = false;
+      }
     }
     if (is_correct) {
       if (this.CurrentMove.NextNodes.length > 0) {
+        const next_correct_moves = [];
+        const next_correct_move_names = [];
+        let index = 0;
+        for (i = 0; i < this.CurrentMove.NextNodes.length; i++) {
+          parsed_text = moveutil.ParseTextActions(
+            this.CurrentMove.NextNodes[i].Move.TextAfter,
+          );
+          puzzle_action = parsed_text.get("puzzle");
+          if (puzzle_action) {
+            const puzzle_action_parts = puzzle_action.split(";");
+            if (puzzle_action_parts[0] == "true") {
+              index++;
+              next_correct_moves.push(this.CurrentMove.NextNodes[i].Move.Move);
+              next_correct_move_names.push(
+                puzzle_action_parts[1] || `Scenario ${index}`,
+              );
+            }
+          }
+        }
+        if (next_correct_moves.length == 0) {
+          next_correct_moves.push(this.CurrentMove.NextNodes[0].Move.Move);
+          next_correct_move_names.push("");
+        }
         if (Side == "both" || Side == current_mover) {
           vnodes.push(
             m(
@@ -2156,103 +2242,131 @@ class GameTree {
               text_after ||
                 `Find the best move in this position. (${current_mover == "white" ? "First" : "Second"} mover to move)`,
             ),
-            m("div.puzzle-actions", [
-              m(
-                "button.sm",
-                {
-                  type: "button",
-                  onclick: () => {
-                    const next_move = this.CurrentMove.NextNodes[0].Move.Move;
-                    const origin = moveutil.ParseUCIMove(next_move)[0];
-                    const color = current_mover;
-                    if (origin) {
-                      if (origin.includes("@")) {
-                        let role = "";
-                        if (origin.startsWith("+")) {
-                          role = `p${origin.charAt(1).toLowerCase()}-piece`;
+            m(
+              "div.puzzle-actions",
+              next_correct_move_names.map((value, index) =>
+                m(
+                  "button.sm",
+                  {
+                    type: "button",
+                    title:
+                      next_correct_moves.length > 1
+                        ? `Select the correct piece to move or drop playing "${value}".`
+                        : "Select the correct piece to move or drop.",
+                    onclick: () => {
+                      const origin = moveutil.ParseUCIMove(
+                        next_correct_moves[index],
+                      )[0];
+                      const color = current_mover;
+                      if (origin) {
+                        chessground.unselect();
+                        if (origin.includes("@")) {
+                          let role = "";
+                          if (origin.startsWith("+")) {
+                            role = `p${origin.charAt(1).toLowerCase()}-piece`;
+                          } else {
+                            role = `${origin.charAt(0).toLowerCase()}-piece`;
+                          }
+                          chessground.selectPocket({
+                            role: role,
+                            color: color,
+                          });
                         } else {
-                          role = `${origin.charAt(0).toLowerCase()}-piece`;
+                          chessground.selectSquare(
+                            convertSquareToChessgroundXKey(origin),
+                          );
                         }
-                        chessground.selectPocket({
-                          role: role,
-                          color: color,
-                        });
-                      } else {
-                        chessground.selectSquare(
-                          convertSquareToChessgroundXKey(origin),
-                        );
                       }
-                    }
+                    },
                   },
-                },
-                "Show hint",
+                  next_correct_moves.length > 1
+                    ? `Show hint (${value})`
+                    : "Show hint",
+                ),
               ),
-              m(
-                "button.sm",
-                {
-                  type: "button",
-                  onclick: () => {
-                    const next_move = this.CurrentMove.NextNodes[0].Move.Move;
-                    chessground.unselect();
-                    highlightMoveOnBoard(
-                      [current_mover == "white"],
-                      chessground,
-                      [next_move],
-                      ["blue"],
-                      ["TopRight"],
-                      true,
-                    );
+            ),
+            m(
+              "div.puzzle-actions",
+              next_correct_move_names.map((value, index) =>
+                m(
+                  "button.sm",
+                  {
+                    type: "button",
+                    title:
+                      next_correct_moves.length > 1
+                        ? `Display the correct move playing "${value}" on the board.`
+                        : "Display the correct move on the board.",
+                    onclick: () => {
+                      chessground.unselect();
+                      highlightMoveOnBoard(
+                        [current_mover == "white"],
+                        chessground,
+                        [next_correct_moves[index]],
+                        ["blue"],
+                        ["TopRight"],
+                        true,
+                      );
+                    },
                   },
-                },
-                "Show answer",
+                  next_correct_moves.length > 1
+                    ? `Show answer (${value})`
+                    : "Show answer",
+                ),
               ),
-            ]),
+            ),
           );
         } else {
-          if (this.CurrentMove.PreviousNode) {
-            vnodes.push(
-              m(
-                "p.puzzle-note",
-                text_after ||
-                  'Correct move. Click "Continue" to continue the puzzle.',
-              ),
-              m("div.puzzle-actions", [
-                m(
-                  "button.sm",
-                  {
-                    type: "button",
-                    onclick: () => {
-                      textMoves.value =
-                        `${textMoves.value} ${this.CurrentMove.NextNodes[0].Move.Move}`.trim();
-                      buttonSetFen.click();
-                    },
-                  },
-                  "Continue",
-                ),
-              ]),
-            );
+          let action_name = "";
+          let fallback_puzzle_note = "";
+          if (parent_node) {
+            action_name = "Continue";
+            fallback_puzzle_note =
+              'Correct move. Click "Continue" to continue the puzzle.';
           } else {
-            vnodes.push(
-              m(
-                "p.puzzle-note",
-                text_after || 'Click "Start" to start the puzzle.',
-              ),
-              m("div.puzzle-actions", [
+            action_name = "Start";
+            fallback_puzzle_note = 'Click "Start" to start the puzzle.';
+          }
+          let control_buttons = [
+            m(
+              "button.sm",
+              {
+                type: "button",
+                title:
+                  next_correct_moves.length > 1
+                    ? "Continue with random opponent counter play."
+                    : "Continue with opponent playing the next move.",
+                onclick: () => {
+                  textMoves.value =
+                    `${textMoves.value} ${next_correct_moves[Math.floor(Math.random() * next_correct_moves.length)]}`.trim();
+                  buttonSetFen.click();
+                },
+              },
+              action_name,
+            ),
+          ];
+          if (next_correct_moves.length > 1) {
+            control_buttons = control_buttons.concat(
+              next_correct_move_names.map((value, index) =>
                 m(
                   "button.sm",
                   {
                     type: "button",
+                    title: `Continue with opponent playing "${value}".`,
                     onclick: () => {
                       textMoves.value =
-                        `${textMoves.value} ${this.CurrentMove.NextNodes[0].Move.Move}`.trim();
+                        `${textMoves.value} ${next_correct_moves[index]}`.trim();
                       buttonSetFen.click();
                     },
                   },
-                  "Start",
+                  `${action_name} (${value})`,
                 ),
-              ]),
+              ),
             );
           }
+          vnodes.push(
+            m("p.puzzle-note", text_after || fallback_puzzle_note),
+            m("div.puzzle-actions", control_buttons),
+          );
         }
       } else {
         vnodes.push(
@@ -2266,6 +2380,7 @@ class GameTree {
               "button.sm",
               {
                 type: "button",
+                title: "Go back to the initial position.",
                 onclick: () => {
                   textMoves.value = "";
                   buttonSetFen.click();
@@ -2288,6 +2403,7 @@ class GameTree {
               "button.sm",
               {
                 type: "button",
+                title: "Go back to previous move.",
                 onclick: () => {
                   textMoves.value = textMoves.value
                     .split(" ")
@@ -2312,6 +2428,7 @@ class GameTree {
               "button.sm",
               {
                 type: "button",
+                title: "Go back to previous move.",
                 onclick: () => {
                   textMoves.value = textMoves.value
                     .split(" ")
@@ -4110,6 +4227,7 @@ document.addEventListener("onpageload", () => {
     ["movetree-textafter", "Comment after move"],
     ["movetree-symbol", "Symbols (!, ?, …)"],
     ["movetree-markers", "Save board markers"],
+    ["movetree-boarddiagram", "Toggle board diagram"],
     ["movetree-termination", "Result / termination"],
     ["movetree-uncomment", "Remove comments"],
   ];
@@ -9399,7 +9517,7 @@ const App = () => {
             ],
           ),
           m(
-            "label#label-clearlogonstartthinking.toggle",
+            "label.toggle",
             {
               title:
                 "When checked, automatically clear the console of the engine that starts thinking.",
@@ -9685,6 +9803,15 @@ const App = () => {
                   icon("trash", 16),
                 ),
                 m(
+                  "button#movetree-clean",
+                  {
+                    type: "button",
+                    title:
+                      "Clean Up\nClick to clear all comments (Text before, text after, symbols) and all variation moves. Your position will be set to the initial position.",
+                  },
+                  icon("file", 16),
+                ),
+                m(
                   "button#movetree-clearcomments",
                   {
                     type: "button",
@@ -9829,6 +9956,15 @@ const App = () => {
                       "Toggle Board Diagram\nClick to show or hide the board diagram of current move in the list.",
                   },
                   icon("border", 16),
+                ),
+                m(
+                  "button#movetree-puzzle",
+                  {
+                    type: "button",
+                    title:
+                      "Puzzle Editor\nClick to edit puzzle settings on current move.",
+                  },
+                  icon("puzzle", 16),
                 ),
                 m(
                   "button#movetree-headers",
@@ -11093,7 +11229,7 @@ const App = () => {
         ]),
         m("div.hr"),
         m("span.sect", "Board editor"),
-        m("label#label-boardsetup", { hidden: true }, [
+        m("label", { hidden: true }, [
           m("input[type=checkbox]#isboardsetup", {
             checked: board_setup_mode,
             disabled:
@@ -12174,7 +12310,7 @@ const App = () => {
             ])
           : null,
         m("div.internals", [
-          m("label#label-advtimectrl", [
+          m("label", [
             m("input[type=checkbox]#advtimectrl", {
               checked: advanced_time_control,
               disabled:
@@ -13829,7 +13965,7 @@ const App = () => {
               "Input the UCI move string or part of it that you want to search.",
           }),
           m(
-            "label#label-regexp1.toggle",
+            "label.toggle",
             { title: "Use regular expression to match moves." },
             [
               m("input[type=checkbox]#regexp1.box", {
@@ -13870,21 +14006,21 @@ const App = () => {
               "Destination Square... (e.g. e4, leave empty to search all, effective on drops)",
             maxlength: 9999,
           }),
-          m("label#label-isdrop.toggle", [
+          m("label.toggle", [
             m("input[type=checkbox]#isdrop.box", {
               disabled: review_mode || board_setup_mode,
               checked: true,
             }),
             m("span", "Include drops"),
           ]),
-          m("label#label-haswallgating.toggle", [
+          m("label.toggle", [
             m("input[type=checkbox]#haswallgating.box", {
               disabled: review_mode || board_setup_mode,
               checked: true,
             }),
             m("span", "Include moves having wall gating"),
           ]),
-          m("label#label-haspiecechange.toggle", [
+          m("label.toggle", [
             m("input[type=checkbox]#haspiecechange.box", {
               disabled: review_mode || board_setup_mode,
               checked: true,
@@ -14131,7 +14267,7 @@ const App = () => {
             title: "The image height in pixels.",
           }),
           m(
-            "label#label-keepaspectratio.toggle",
+            "label.toggle",
             {
               title:
                 "When checked, the image will be generated with all squares keep aspect ratio provided by current theme. Image height is ignored in this case.",
@@ -14568,7 +14704,7 @@ const App = () => {
           'Note: Some variants like Shogi and Shogi-related variants have different piece images of first mover and second mover when you flip the board. In this case please check "Use board orientation related images" to set piece images on different board orientation.',
         ),
         m(
-          "label#label-orientationrelatedgraphics.toggle",
+          "label.toggle",
           {
             title:
               "When checked, piece images will use different images on different board orientations (Board flipping). Otherwise the piece images are the same when the board is flipped.",
@@ -14654,6 +14790,48 @@ const App = () => {
           },
         }),
       ]),
+      m("div#puzzlesettings.hidden.popup", [
+        m("p.title", "Puzzle Editor"),
+        m(
+          "p.hint",
+          'Note: To enable puzzle mode, go to "Settings" panel and switch "Display mode" in move list options to "Puzzle". The perspective decides which side you want to be to play the puzzle. Text after a move will be displayed as description of the position in the move list panel when that move is made.',
+        ),
+        m(
+          "p.hint",
+          "If no correct move is set for a position, the main line move of that position will be treated as the only correct move. You can setup multiple correct moves for a position.",
+        ),
+        m(
+          "p.hint",
+          "If there are multiple correct moves for the puzzle player, multiple hint and answer buttons will be displayed for each move. If there are multiple correct moves for the puzzle opponent, the puzzle player can choose which move the opponent will play or let the opponent make a random move.",
+        ),
+        m(
+          "p.hint",
+          "It's recommended to give each correct move a name when there are multiple correct moves so that the puzzle player can better recognize each move.",
+        ),
+        m(
+          "label.toggle",
+          {
+            title:
+              "When checked, this move will be considered as correct move of previous position in puzzle mode.",
+          },
+          [
+            m("input[type=checkbox]#puzzlesettings-iscorrect.box"),
+            m("span", "Set current move as correct move of previous position"),
+          ],
+        ),
+        m("div", [
+          m("p", "Name of current move:"),
+          m("input[type=text]#puzzlesettings-positionname", {
+            maxLength: 128,
+            title:
+              'Input the name of this move if there are multiple correct moves of previous position. If omitted, name of this move will be displayed as "Scenario #"',
+          }),
+        ]),
+        m("div.control-buttons", [
+          m("button#puzzlesettings-cancel.ghost", { type: "button" }, "Cancel"),
+          m("button#puzzlesettings-save.primary", { type: "button" }, "Save"),
+        ]),
+      ]),
       m("div#themedetectorcontainer"),
       m("div#tempbackground1.pagebackground"),
       m("div#tempbackground2.pagebackground.show"),
@@ -14671,6 +14849,7 @@ if (!support_condition.supported) {
       support_condition.error_messages.join("\n\n") +
       "\n\nRecommendations:\n1. Use up-to-date Chrome, Edge or Firefox browser to open this page.\n2. This webpage cannot be opened directly from file explorer. You need to set up a http server to access it.\n3. Make sure that you have set the following response headers on the http server:\nCross-Origin-Opener-Policy: same-origin\nCross-Origin-Embedder-Policy: require-corp",
   );
+  throw Error();
 } else {
   m.mount($("#root"), App);
 }
@@ -14801,6 +14980,7 @@ const initializeThemes = document.getElementById("initializethemes");
 const isBoardSetup = document.getElementById("isboardsetup");
 const isAdvPGNMode = document.getElementById("isadvpgnmode");
 const buttonMoveTreeClear = document.getElementById("movetree-clear");
+const buttonMoveTreeClean = document.getElementById("movetree-clean");
 const buttonMoveTreeClearComments = document.getElementById(
   "movetree-clearcomments",
 );
@@ -14835,6 +15015,7 @@ const buttonMoveTreeBoardDiagram = document.getElementById(
 const buttonMoveTreeSave = document.getElementById("movetree-save");
 const buttonMoveTreeSaveImage = document.getElementById("movetree-imagesave");
 const buttonMoveTreeResize = document.getElementById("movetree-resize");
+const buttonMoveTreePuzzle = document.getElementById("movetree-puzzle");
 const dropdownSetPiece = document.getElementById("dropdown-setpiece");
 const buttonClearBoard = document.getElementById("clearboard");
 const buttonInitialBoardPosition = document.getElementById("initboardpos");
@@ -14904,7 +15085,6 @@ const buttonAnalyzeNextMove = document.getElementById("analyze-nextmove");
 const buttonAnalyzeRecommendedMove = document.getElementById(
   "analyze-recommended",
 );
-const divPgnContainer = document.getElementById("pgn-container");
 const dropdownPGNDisplayMode = document.getElementById("pgndisplaymode");
 const dropdownPGNStyle = document.getElementById("pgnstyle");
 const checkboxPGNShowHeaders = document.getElementById("pgnshowheaders");
@@ -14924,10 +15104,18 @@ const divOutput2 = document.getElementById("output2");
 const pAutoAnalysisEvaluationProgress = document.getElementById(
   "autoanalysis-evalprogress",
 );
-const divAutoAnalysisEvaluationGraph = document.getElementById(
-  "autoanalysis-evalhistory",
-);
 const divCustomThemeTable = document.getElementById("customtheme-table");
+const divPuzzleSettings = document.getElementById("puzzlesettings");
+const checkboxPuzzleSettingsIsCorrect = document.getElementById(
+  "puzzlesettings-iscorrect",
+);
+const inputPuzzleSettingsPositionName = document.getElementById(
+  "puzzlesettings-positionname",
+);
+const buttonPuzzleSettingsSave = document.getElementById("puzzlesettings-save");
+const buttonPuzzleSettingsCancel = document.getElementById(
+  "puzzlesettings-cancel",
+);
 
 // Compact number formatting for the engine statistics (1.2M, 850k).
 function formatCount(value) {
@@ -17636,6 +17824,15 @@ new Module().then((loadedModule) => {
     }
   };
 
+  buttonMoveTreeClean.onclick = function () {
+    if (!buttonMoveTreeClean.disabled) {
+      gametree.Clean();
+      textFen.value = gametree.OriginalFEN;
+      textMoves.value = "";
+      buttonSetFen.click();
+    }
+  };
+
   buttonMoveTreeClearComments.onclick = function () {
     if (!buttonMoveTreeClearComments.disabled) {
       gametree.ClearComments();
@@ -18000,6 +18197,24 @@ new Module().then((loadedModule) => {
       }
       gametree.SetTextAfterOfCurrentMove(text_after);
       updatePGNDivision();
+    }
+  };
+
+  buttonMoveTreePuzzle.onclick = function () {
+    if (!buttonMoveTreePuzzle.disabled) {
+      const puzzle_notes = moveutil
+        .ParseTextActions(gametree.CurrentMove.Move.TextAfter)
+        .get("puzzle");
+      if (puzzle_notes) {
+        const puzzle_action_parts = puzzle_notes.split(";");
+        checkboxPuzzleSettingsIsCorrect.checked =
+          puzzle_action_parts[0] == "true";
+        inputPuzzleSettingsPositionName.value = puzzle_action_parts[1] || "";
+      } else {
+        checkboxPuzzleSettingsIsCorrect.checked = false;
+        inputPuzzleSettingsPositionName.value = "";
+      }
+      divPuzzleSettings.classList.remove("hidden");
     }
   };
 
@@ -19081,27 +19296,6 @@ new Module().then((loadedModule) => {
 
   buttonPGNHeaderSave.onclick = function () {
     gametree.SetHeadersFromMap(header_editor.ToHeaderMap());
-    // let date = new Date();
-    // let datestr = inputPGNDate.value.split("-");
-    // let round = parseInt(inputPGNRound.value);
-    // if (datestr.length == 3) {
-    //   date.setFullYear(
-    //     parseInt(datestr[0]),
-    //     parseInt(datestr[1]) - 1,
-    //     parseInt(datestr[2]),
-    //   );
-    // }
-    // if (isNaN(round) || round < 1) {
-    //   round = 1;
-    // }
-    // gametree.SetHeaders(
-    //   inputPGNEvent.value,
-    //   inputPGNSite.value,
-    //   date,
-    //   round,
-    //   inputPGNWhiteName.value,
-    //   inputPGNBlackName.value,
-    // );
     pgnHeader.classList.add("hidden");
     updatePGNDivision();
   };
@@ -19109,10 +19303,6 @@ new Module().then((loadedModule) => {
   buttonPGNHeaderCancel.onclick = function () {
     pgnHeader.classList.add("hidden");
   };
-
-  // checkboxPgnSymbolShowList.onchange = function () {
-  //   1
-  // };
 
   buttonPgnSymbolsSave.onclick = function () {
     let result = [];
@@ -19199,6 +19389,26 @@ new Module().then((loadedModule) => {
     text_after += `[%eval ${last_evaluation}]`;
     gametree.SetTextAfterOfCurrentMove(text_after);
     updatePGNDivision();
+  };
+
+  buttonPuzzleSettingsSave.onclick = function () {
+    const description = inputPuzzleSettingsPositionName.value;
+    let text_after = gametree.CurrentMove.Move.TextAfter;
+    if (text_after.includes("[%puzzle")) {
+      text_after = text_after.replace(/\[\%puzzle.*?\]/g, "");
+    }
+    if (checkboxPuzzleSettingsIsCorrect.checked) {
+      text_after += description
+        ? `[%puzzle true;${description}]`
+        : "[%puzzle true]";
+    }
+    gametree.SetTextAfterOfCurrentMove(text_after);
+    updatePGNDivision();
+    divPuzzleSettings.classList.add("hidden");
+  };
+
+  buttonPuzzleSettingsCancel.onclick = function () {
+    divPuzzleSettings.classList.add("hidden");
   };
 
   dropdownPGNDisplayMode.addEventListener("change", () => {
@@ -20273,10 +20483,12 @@ function getPgnDiv(board, mode) {
       buttonMoveTreeCutBranch.disabled =
       buttonMoveTreeCropBranch.disabled =
       buttonMoveTreeClear.disabled =
+      buttonMoveTreeClean.disabled =
       buttonMoveTreeClearComments.disabled =
       buttonMoveTreeMarkers.disabled =
       buttonMoveTreeTermination.disabled =
       buttonMoveTreeBoardDiagram.disabled =
+      buttonMoveTreePuzzle.disabled =
         true;
     return m("div.pgn-text", getPgn(board) ?? "");
   } else {
@@ -20292,6 +20504,7 @@ function getPgnDiv(board, mode) {
       buttonMoveTreeCut.disabled =
       buttonMoveTreeCutBranch.disabled =
       buttonMoveTreeCropBranch.disabled =
+      buttonMoveTreePuzzle.disabled =
         gametree.CurrentMove == gametree.MoveTree.RootNode;
     buttonMoveTreeSetToMainBranch.disabled =
       gametree.CurrentMove == gametree.MoveTree.RootNode ||
@@ -20299,6 +20512,7 @@ function getPgnDiv(board, mode) {
     buttonMoveTreeRemoveVariations.disabled =
       gametree.CurrentMove.NextNodes.length <= 1;
     buttonMoveTreeClear.disabled =
+      buttonMoveTreeClean.disabled =
       buttonMoveTreeClearComments.disabled =
       buttonMoveTreeUncomment.disabled =
       buttonMoveTreeMarkers.disabled =
