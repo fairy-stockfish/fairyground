@@ -1965,6 +1965,13 @@ button.inioption {
   gap: 10px;
 }
 
+#pgndiv .move-time-label {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  cursor: help;
+  font-size: 10px;
+}
+
 .fenrow {
   display: flex;
   align-items: center;

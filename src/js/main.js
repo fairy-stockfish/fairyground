@@ -1354,6 +1354,8 @@ class GameTree {
     let boardmarkers = "";
     let movemarkers = "";
     let puzzle_action = "";
+    let move_time = "";
+    let move_time_label = "";
     let hidesubsequentmovelevel = 0;
     let glyph = 0;
     let glyph_texts = [];
@@ -1721,6 +1723,7 @@ class GameTree {
           text_css = parsedtext.get("css") ?? "";
           move_css = parsedtext.get("mcss");
           puzzle_action = parsedtext.get("puzzle");
+          move_time = parsedtext.get("movetime");
           if (i > 0 && move_css) {
             pgn_container_vnodes[pgn_container_vnodes.length - 1].attrs.style =
               move_css;
@@ -1788,6 +1791,21 @@ class GameTree {
               );
               vnode_types.push(VNODE_INLINE_OBJECT);
             }
+          }
+          if (move_time) {
+            move_time_label = formatClock(parseInt(move_time));
+            pgn_container_vnodes.push(
+              m(
+                "p.move-time-label",
+                {
+                  title: move_time_label
+                    ? `This move took ${move_time_label} ± 0.05 s to move. Replay with move time is available.`
+                    : "Invalid move time",
+                },
+                move_time_label || "? s",
+              ),
+            );
+            vnode_types.push(VNODE_INLINE_OBJECT);
           }
           if (gameresult != "*") {
             if (terminationstr.length == 2) {
@@ -5326,9 +5344,6 @@ const App = () => {
     } else if (advanced_time_control) {
       console.log(`wtime ${wtime} winc ${winc} btime ${btime} binc ${binc}`);
       args += `wtime ${wtime} winc ${winc} btime ${btime} binc ${binc}`;
-      stockfish.postMessage(
-        `setoption name Move Overhead value ${timer_interval}`,
-      );
       // A side without a clock but with a search limit (depth,
       // nodes, time per move) uses that limit instead.
       const limitedside = $("#label-stm").textContent;
@@ -5339,6 +5354,11 @@ const App = () => {
           (limitedside == "black" && black_timer_type == "infinite"))
       ) {
         args = limitargs;
+        stockfish.postMessage("setoption name Move Overhead value 0");
+      } else {
+        stockfish.postMessage(
+          `setoption name Move Overhead value ${timer_interval}`,
+        );
       }
     } else {
       const limitargs = sideLimitArgs($("#label-stm").textContent);
@@ -5702,6 +5722,25 @@ const App = () => {
     blacktimelabel.classList.remove("time-exceeded");
   };
 
+  const timerOnRoundSwitch = (
+    ThisArg,
+    NewMoverRound,
+    TimeLeft,
+    TimeIncrement,
+    PreviousMoveUsedTime,
+  ) => {
+    if (PreviousMoveUsedTime >= 0) {
+      let text_after = gametree.CurrentMove.Move.TextAfter.replace(
+        /\[%movetime .*?\]/g,
+        "",
+      );
+      text_after = `${text_after}[%movetime ${PreviousMoveUsedTime}]`;
+      gametree.CurrentMove.Move.TextAfter = text_after;
+      console.log(`Move time: ${PreviousMoveUsedTime}`);
+      updatePGNDivision();
+    }
+  };
+
   const setupTimer = () => {
     const stm = document.getElementById("label-stm").innerText;
     let white_timing_logic = timing.CreateTimingLogic({
@@ -5744,6 +5783,7 @@ const App = () => {
     timing_system.SetCurrentRound(stm == "black" ? 1 : 0);
     timing_system.SetOnTimeElapsedCallback(timerOnUpdate);
     timing_system.SetOnOutOfTimeCallback(timerOnTimeout);
+    timing_system.SetOnRoundSwitchedCallback(timerOnRoundSwitch);
     white_engine_remaining_time = white_timing_logic.TimeLeft();
     white_engine_time_increment = white_timing_logic.TimeIncrement();
     black_engine_remaining_time = black_timing_logic.TimeLeft();
@@ -5755,7 +5795,6 @@ const App = () => {
   };
 
   const resetTimer = () => {
-    timing_system.StopTiming();
     document.getElementById("whitetime").textContent = "--";
     document.getElementById("blacktime").textContent = "--";
     document.getElementById("gameendstatus").value = 0;
@@ -5787,7 +5826,6 @@ const App = () => {
       document.getElementById("whitetimer").classList.remove("timer-active");
       document.getElementById("blacktimer").classList.add("timer-active");
     } else {
-      deleteTimer();
       gameEnd();
       document.getElementById("whitetimer").classList.remove("timer-active");
       document.getElementById("blacktimer").classList.remove("timer-active");
@@ -5796,7 +5834,7 @@ const App = () => {
     document.getElementById("blacktime").classList.remove("time-exceeded");
   }
 
-  const createTimer = () => {
+  const startTimer = () => {
     timing_system.TimerInterval = timer_interval;
     timing_system.StartTiming();
   };
@@ -5829,6 +5867,7 @@ const App = () => {
   const gameEnd = () => {
     const gamestatusobj = document.getElementById("gamestatus");
     during_play = false;
+    deleteTimer();
     gamestatusobj.click();
     if (gamestatusobj.innerText == "END") {
       $("#gameresult").click();
@@ -5842,11 +5881,6 @@ const App = () => {
     // $("#input3").style.display = "";
     // $("#posvariantdiv").style.display = "";
     // $("#pgn-operations").style.display = "";
-  };
-
-  const gameAbort = () => {
-    deleteTimer();
-    gameEnd();
   };
 
   const goWithTimeControl = () => {
@@ -5873,7 +5907,7 @@ const App = () => {
       fge.state.second_engine.PonderMove = "0000";
       fge.state.second_engine.PonderMiss = false;
     }
-    createTimer();
+    startTimer();
     // const stm = $("#label-stm").innerText;
     // console.log(
     //   `white: ${play_white} black: ${play_black} move: ${
@@ -7807,17 +7841,6 @@ const App = () => {
     delay: 2,
     margin: 0,
   };
-  const formatClock = (ms) => {
-    if (ms >= 3600000) {
-      const hours = Math.floor(ms / 3600000);
-      const minutes = (ms - hours * 3600000) / 60000;
-      return `${hours} h ${Number.isInteger(minutes) ? minutes : minutes.toFixed(1)} min`;
-    } else if (ms >= 60000) {
-      const minutes = ms / 60000;
-      return `${Number.isInteger(minutes) ? minutes : minutes.toFixed(1)} min`;
-    }
-    return `${ms / 1000} s`;
-  };
   const timeSliders = (side, mode, tc) =>
     m(
       `div.${use_integer_inputs ? "integer-inputs" : "sliders"}.timecontrol`,
@@ -8202,7 +8225,10 @@ const App = () => {
       return;
     }
     if (during_play) {
-      gameAbort();
+      if (reason == "normal") {
+        timing_system.NextRound();
+      }
+      gameEnd();
     }
     force_stop();
     game_over = true;
@@ -15146,6 +15172,21 @@ function formatSecondsShort(milliseconds) {
   return `${(n / 1000).toFixed(1)}s`;
 }
 
+function formatClock(ms) {
+  if (ms != ms) {
+    return null;
+  }
+  if (ms >= 3600000) {
+    const hours = Math.floor(ms / 3600000);
+    const minutes = (ms - hours * 3600000) / 60000;
+    return `${hours} h ${Number.isInteger(minutes) ? minutes : minutes.toFixed(1)} min`;
+  } else if (ms >= 60000) {
+    const minutes = ms / 60000;
+    return `${Number.isInteger(minutes) ? minutes : minutes.toFixed(1)} min`;
+  }
+  return `${ms / 1000} s`;
+}
+
 class MultiplePrincipalVariationEntry {
   constructor(IsValid, HeaderString, Variant, Is960, FEN, UCIMoves) {
     if (
@@ -17927,20 +17968,21 @@ new Module().then((loadedModule) => {
 
   buttonMoveTreeMarkers.onclick = function () {
     if (!buttonMoveTreeMarkers.disabled) {
-      gametree.CurrentMove.Move.TextAfter =
-        gametree.CurrentMove.Move.TextAfter.replace(/\[%c(a|s)l .*?\]/g, "");
+      let text_after = gametree.CurrentMove.Move.TextAfter.replace(
+        /\[%c(a|s)l .*?\]/g,
+        "",
+      );
       let boardmarkers = convertChessgroundHighlightsToBoardMarkers(
         chessground,
         false,
       );
-      let result = gametree.CurrentMove.Move.TextAfter;
       if (boardmarkers.cal) {
-        result += `[%cal ${boardmarkers.cal}]`;
+        text_after = `${text_after}[%cal ${boardmarkers.cal}]`;
       }
       if (boardmarkers.csl) {
-        result += `[%csl ${boardmarkers.csl}]`;
+        text_after = `${text_after}[%csl ${boardmarkers.csl}]`;
       }
-      gametree.SetTextAfterOfCurrentMove(result);
+      gametree.SetTextAfterOfCurrentMove(text_after);
       updatePGNDivision();
     }
   };
@@ -19294,13 +19336,15 @@ new Module().then((loadedModule) => {
   terminationSet.onclick = function () {
     let result = GameResults[dropdownPGNResult.selectedIndex];
     let termination = GameTerminations[dropdownPGNTermination.selectedIndex];
-    gametree.CurrentMove.Move.TextAfter =
-      gametree.CurrentMove.Move.TextAfter.replace(/\[%end .*?\]/g, "");
-    if (termination != "undefined") {
-      gametree.SetTextAfterOfCurrentMove(
-        gametree.CurrentMove.Move.TextAfter + `[%end ${result},${termination}]`,
-      );
-    }
+    let text_after = gametree.CurrentMove.Move.TextAfter.replace(
+      /\[%end .*?\]/g,
+      "",
+    );
+    gametree.SetTextAfterOfCurrentMove(
+      termination == "undefined"
+        ? text_after
+        : `${text_after}[%end ${result},${termination}]`,
+    );
     updatePGNDivision();
   };
 
@@ -19396,7 +19440,7 @@ new Module().then((loadedModule) => {
       /\[\%eval .*?\]/g,
       "",
     );
-    text_after += `[%eval ${last_evaluation}]`;
+    text_after = `${text_after}[%eval ${last_evaluation}]`;
     gametree.SetTextAfterOfCurrentMove(text_after);
     updatePGNDivision();
   };
@@ -20442,6 +20486,7 @@ function afterMove(move, capture) {
 function afterNullMove() {
   pSetFen.click();
   recordedmultipv = 1;
+  updateChessground(false);
 }
 
 function getPgn(board) {
@@ -21221,16 +21266,15 @@ function updateChessground(apply_position) {
   const boardfenvallist = boardfenval.split(" ");
   currentBoardFen.textContent = boardfenval;
 
-  if (boardfenvallist.length == 7) {
-    const checknums = boardfenvallist[4].split("+");
-    pcheckCounts.textContent = `First mover remaining checks: ${checknums[1]} ·········· Second mover remaining checks: ${checknums[0]}`;
-    pcheckCounts.hidden = false;
-  } else {
-    pcheckCounts.textContent = "";
-    pcheckCounts.hidden = true;
-  }
-
   if (apply_position) {
+    if (boardfenvallist.length == 7) {
+      const checknums = boardfenvallist[4].split("+");
+      pcheckCounts.textContent = `First mover remaining checks: ${checknums[1]} ·········· Second mover remaining checks: ${checknums[0]}`;
+      pcheckCounts.hidden = false;
+    } else {
+      pcheckCounts.textContent = "";
+      pcheckCounts.hidden = true;
+    }
     gametree.SetCurrentMoveList(
       board.variant(),
       board.is960(),

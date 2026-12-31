@@ -453,6 +453,7 @@ export class TimingSystem {
     this.OnRoundSwitchedCallback = null;
     this.Running = false;
     this.TotalRoundsPerTurn = this.TimingLogics.length;
+    this.PreviousTime = -1;
   }
 
   destructor() {
@@ -511,7 +512,7 @@ export class TimingSystem {
   SetOnRoundSwitchedCallback(Callback) {
     if (typeof Callback != "function") {
       throw TypeError(
-        "Callback: function(ThisArg: TimingSystem, NewMoverRound: number, TimeLeft: number, TimeIncrement: number)",
+        "Callback: function(ThisArg: TimingSystem, NewMoverRound: number, TimeLeft: number, TimeIncrement: number, PreviousMoveUsedTime: number)",
       );
     }
     this.OnRoundSwitchedCallback = Callback;
@@ -519,7 +520,7 @@ export class TimingSystem {
 
   StartTiming() {
     if (this.TimerInstance == null) {
-      let previoustime = Date.now();
+      this.PreviousTime = Date.now();
       let timinglogic = this.TimingLogics[this.CurrentRound];
       timinglogic.OnCountDownStart();
       if (this.OnRoundSwitchedCallback) {
@@ -528,12 +529,13 @@ export class TimingSystem {
           this.CurrentRound,
           timinglogic.TimeLeft(),
           timinglogic.TimeIncrement(),
+          -1,
         );
       }
       this.PreviousRound = this.CurrentRound;
       this.TimerInstance = setInterval(() => {
         timinglogic = this.TimingLogics[this.PreviousRound];
-        timinglogic.Elapse(Date.now() - previoustime);
+        timinglogic.Elapse(Date.now() - this.PreviousTime);
         if (timinglogic.IsOutOfTime()) {
           timinglogic.OnCountDownStop();
           this.StopTiming();
@@ -551,7 +553,7 @@ export class TimingSystem {
             );
           }
         }
-        previoustime = Date.now();
+        this.PreviousTime = Date.now();
         this.PreviousRound = this.CurrentRound;
       }, this.TimerInterval);
       this.Running = true;
@@ -570,9 +572,13 @@ export class TimingSystem {
     if (this.Running) {
       let old_round = this.CurrentRound;
       let timinglogic = this.TimingLogics[old_round];
+      let used_time;
       this.CurrentRound = (this.CurrentRound + 1) % this.TotalRoundsPerTurn;
+      timinglogic.Elapse(Date.now() - this.PreviousTime);
       timinglogic.OnCountDownStop();
+      used_time = timinglogic.PreviousUsedTime();
       timinglogic = this.TimingLogics[this.CurrentRound];
+      this.PreviousTime = Date.now();
       timinglogic.OnCountDownStart(this.TimingLogics[old_round]);
       if (this.OnRoundSwitchedCallback) {
         this.OnRoundSwitchedCallback(
@@ -580,6 +586,7 @@ export class TimingSystem {
           this.CurrentRound,
           timinglogic.TimeLeft(),
           timinglogic.TimeIncrement(),
+          used_time,
         );
       }
     }

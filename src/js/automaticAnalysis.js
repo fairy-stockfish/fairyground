@@ -237,9 +237,7 @@ export class AutomaticAnalysisHandler {
             this.CurrentEvaluation.is_mate,
           ),
           this.AnnotateAllMoves ? "★" : null,
-          this.AnnotateAllMoves
-            ? `${text_style(6)}Best move. (Same with engine's best move)`
-            : null,
+          null,
           null,
           next_position_moves,
         );
