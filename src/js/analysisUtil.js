@@ -172,9 +172,9 @@ function maximum_likelihood_estimation_normal_distribution(number_list) {
 
 function get_accuracy(win_rate_loss_list) {
   if (win_rate_loss_list instanceof Array && win_rate_loss_list.length > 0) {
-    function sigmoid(x) {
-      return 2 / (Math.exp(-3 * x) + 1) - 1;
-    }
+    // function sigmoid(x) {
+    //   return 2 / (Math.exp(-3 * x) + 1) - 1;
+    // }
     const distribution =
       maximum_likelihood_estimation_normal_distribution(win_rate_loss_list);
     console.log(distribution.miu, distribution.sigma);
@@ -183,9 +183,9 @@ function get_accuracy(win_rate_loss_list) {
     // }
     // const cumulative_distribution = CDF_normal(distribution.miu, distribution.sigma, 0);
     const volatility_punishment_factor =
-      1 - 1 * Math.pow(clamp(distribution.sigma, 0, 1), 0.5);
+      1 - Math.sqrt(clamp(distribution.sigma, 0, 1));
     const average_punishment_factor =
-      1 - 1 * sigmoid(clamp(distribution.miu, 0, 1));
+      1 - Math.sin((Math.PI / 2) * clamp(distribution.miu, 0, 1));
     // return (1 - cumulative_distribution) / cumulative_distribution * volatility_punishment_factor * average_punishment_factor;
     return volatility_punishment_factor * average_punishment_factor;
   }

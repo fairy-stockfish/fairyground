@@ -1353,7 +1353,7 @@ class GameTree {
     let parsedtext;
     let boardmarkers = "";
     let movemarkers = "";
-    let puzzle_notes = "";
+    let puzzle_action = "";
     let hidesubsequentmovelevel = 0;
     let glyph = 0;
     let glyph_texts = [];
@@ -1633,8 +1633,8 @@ class GameTree {
           ) {
             variation_move_info.colors.push("white");
             variation_move_info.moves.push(tokens[i].Move.Move);
-            variation_move_info.moveturns.push(info_struct.moveturn == "white");
-            variation_move_info.notepositions.push("TopRight");
+            variation_move_info.moveturns.push(info_struct.moveturn == "black");
+            variation_move_info.notepositions.push("");
             variation_move_vnodes.push(
               m("p.variation-move-option", [
                 use_half_move_numbers
@@ -1654,14 +1654,17 @@ class GameTree {
                       if (move_index < 0) {
                         return;
                       }
-                      let colors = variation_move_info.colors.slice();
+                      const colors = variation_move_info.colors.slice();
+                      const notepositions =
+                        variation_move_info.notepositions.slice();
                       colors[move_index] = "blue";
+                      notepositions[move_index] = "TopRight";
                       highlightMoveOnBoard(
                         variation_move_info.moveturns,
                         chessground,
                         variation_move_info.moves,
                         colors,
-                        variation_move_info.notepositions,
+                        notepositions,
                         true,
                       );
                     },
@@ -1717,7 +1720,7 @@ class GameTree {
           evalstr = parsedtext.get("eval") ?? "";
           text_css = parsedtext.get("css") ?? "";
           move_css = parsedtext.get("mcss");
-          puzzle_notes = parsedtext.get("puzzle");
+          puzzle_action = parsedtext.get("puzzle");
           if (i > 0 && move_css) {
             pgn_container_vnodes[pgn_container_vnodes.length - 1].attrs.style =
               move_css;
@@ -1772,8 +1775,8 @@ class GameTree {
             );
             vnode_types.push(VNODE_INLINE_OBJECT);
           }
-          if (puzzle_notes) {
-            if (puzzle_notes == "true" || puzzle_notes.startsWith("true;")) {
+          if (puzzle_action) {
+            if (puzzle_action == "true" || puzzle_action.startsWith("true;")) {
               pgn_container_vnodes.push(
                 m("img.has-puzzle-note-sign", {
                   src: "./assets/images/pgn/puzzle-correct.svg",
@@ -14824,7 +14827,7 @@ const App = () => {
           m("input[type=text]#puzzlesettings-positionname", {
             maxLength: 128,
             title:
-              'Input the name of this move if there are multiple correct moves of previous position. If omitted, name of this move will be displayed as "Scenario #"',
+              'Input the name of this move if there are multiple correct moves of previous position. If omitted, name of this move will be displayed as "Scenario #".',
           }),
         ]),
         m("div.control-buttons", [
@@ -15744,6 +15747,13 @@ function initBoard(variant) {
       color: "#ffffff",
       opacity: 1,
       lineWidth: 10,
+    };
+  chessground.state.drawable.brushes[""] =
+    chessground_mini.state.drawable.brushes[""] = {
+      key: "?",
+      color: "#000000",
+      opacity: 0,
+      lineWidth: 0,
     };
 
   if (pocketRoles === undefined) {
@@ -17269,7 +17279,7 @@ function highlightMoveOnBoard(
     } else {
       if (bestmove[0] == bestmove[1]) {
         autoshapes.push({
-          brush: "black",
+          brush: "",
           orig: convertSquareToChessgroundXKey(bestmove[0]),
           customSvg: generatePassTurnNotationSVG(notecolor),
         });
@@ -17285,7 +17295,7 @@ function highlightMoveOnBoard(
           convertSquareToChessgroundXKey(bestmove[0]),
         ).role;
         autoshapes.push({
-          brush: "black",
+          brush: "",
           orig: convertSquareToChessgroundXKey(bestmove[1]),
           customSvg: generateMoveNotationSVG(
             bestmove[2],
@@ -18202,11 +18212,11 @@ new Module().then((loadedModule) => {
 
   buttonMoveTreePuzzle.onclick = function () {
     if (!buttonMoveTreePuzzle.disabled) {
-      const puzzle_notes = moveutil
+      const puzzle_action = moveutil
         .ParseTextActions(gametree.CurrentMove.Move.TextAfter)
         .get("puzzle");
-      if (puzzle_notes) {
-        const puzzle_action_parts = puzzle_notes.split(";");
+      if (puzzle_action) {
+        const puzzle_action_parts = puzzle_action.split(";");
         checkboxPuzzleSettingsIsCorrect.checked =
           puzzle_action_parts[0] == "true";
         inputPuzzleSettingsPositionName.value = puzzle_action_parts[1] || "";
@@ -19930,8 +19940,13 @@ function squareGetCoords(square) {
 // piece: the chessgroundx piece that is moved or dropped
 // uci: the move with the option applied (without any gating move after ",")
 function describePromotionOption(option, piece, uci, legalmoves) {
+  const notation_index = simplenotations.indexOf(
+    dropdownNotationSystem[dropdownNotationSystem.selectedIndex].value,
+  );
+  const notation =
+    ffishnotationobjects[notation_index < 0 ? 1 : notation_index];
   const legalmove = legalmoves.find((m) => m.split(",")[0] == uci);
-  const san = legalmove ? board.sanMove(legalmove) : uci;
+  const san = legalmove ? board.sanMove(legalmove, notation) : uci;
   let result = null;
   if (piece) {
     // Promoted roles are prefixed with "p", e.g. "pp-piece" for a tokin
@@ -20094,10 +20109,12 @@ function afterChessgroundMove(orig, dest, metadata) {
 
   //console.log("move:", orig, dest, metadata);
 
-  const move =
-    convertChessgroundXKeyToSquare(orig) + convertChessgroundXKeyToSquare(dest);
+  const move = (
+    convertChessgroundXKeyToSquare(orig) + convertChessgroundXKeyToSquare(dest)
+  ).trim();
   console.log(`${move}`);
   const capture = false;
+  const is_null_move = orig == dest;
 
   //UCI notation syntax (piece move): <begin_file><begin_rank><end_file><end_rank>[[+ | -] | piece_id ][,<gating_move>]
   //"[+ | -]" is the promotion/demotion mark for this move. If missing, it means that the piece keeps its current status. This type is used for piece advance (shogi type promotion, can be demoted)
@@ -20120,14 +20137,12 @@ function afterChessgroundMove(orig, dest, metadata) {
     legalgate = legalmoves[i].trim().split(",")[1]; //this can be undefined
     //if it is a legal promotion/demotion move that matches the move player has made (see the syntax of uci notation, which is given above)
     if (
-      move.trim() == legalmove.substring(0, move.trim().length) &&
-      legalmove.length == move.trim().length + 1
+      move == legalmove.substring(0, move.length) &&
+      legalmove.length == move.length + 1
     ) {
-      if (/^[a-z+-]+$/.test(legalmove.charAt(move.trim().length))) {
-        if (
-          !possiblepromotions.includes(legalmove.charAt(move.trim().length))
-        ) {
-          possiblepromotions.push(legalmove.charAt(move.trim().length));
+      if (/^[a-z+-]+$/.test(legalmove.charAt(move.length))) {
+        if (!possiblepromotions.includes(legalmove.charAt(move.length))) {
+          possiblepromotions.push(legalmove.charAt(move.length));
         }
       }
       if (legalgate == undefined) {
@@ -20141,7 +20156,7 @@ function afterChessgroundMove(orig, dest, metadata) {
         }
       }
       //if it is legal to not promote/demote
-    } else if (move.trim() == legalmove) {
+    } else if (move == legalmove) {
       if (!possiblepromotions.includes("=")) {
         possiblepromotions.push("="); //we use = to represent that not promoting/demoting is legal
       }
@@ -20200,7 +20215,14 @@ function afterChessgroundMove(orig, dest, metadata) {
     //if there is only one option
     choice = possiblepromotions[0];
   } else {
-    console.log("Did you make an illegal move? Why is there no legal action?");
+    if (is_null_move) {
+      afterNullMove();
+      return;
+    } else {
+      console.log(
+        "Did you make an illegal move? Why is there no legal action?",
+      );
+    }
   }
   finishChessgroundMove(move, capture, choice, possiblegatings);
 }
@@ -20323,7 +20345,9 @@ function afterChessgroundDrop(piece, dest, metadata) {
   //The program logic is the same as moving.
 
   const role = piece.role;
-  const move = util.dropOrigOf(role) + convertChessgroundXKeyToSquare(dest);
+  const move = (
+    util.dropOrigOf(role) + convertChessgroundXKeyToSquare(dest)
+  ).trim();
   console.log(`${move}`);
 
   const legalmoves = board.legalMoves().trim().split(" ");
@@ -20335,15 +20359,14 @@ function afterChessgroundDrop(piece, dest, metadata) {
     }
     //if it is a legal promotion drop that matches the drop player has made
     if (
-      move.trim() ==
-        legalmoves[i].trim().substring(1, move.trim().length + 1) &&
-      legalmoves[i].trim().length == move.trim().length + 1
+      move == legalmoves[i].trim().substring(1, move.length + 1) &&
+      legalmoves[i].trim().length == move.length + 1
     ) {
       if (/^[+-]+$/.test(legalmoves[i].trim().charAt(0))) {
         possiblepromotions.push(legalmoves[i].trim().charAt(0));
       }
       //if it is legal to not promote/demote
-    } else if (move.trim() == legalmoves[i].trim()) {
+    } else if (move == legalmoves[i].trim()) {
       possiblepromotions.push("="); //we use = to represent that not promoting is legal
     }
   }
@@ -20414,6 +20437,11 @@ function afterMove(move, capture) {
   } else {
     updateChessground(false);
   }
+}
+
+function afterNullMove() {
+  pSetFen.click();
+  recordedmultipv = 1;
 }
 
 function getPgn(board) {

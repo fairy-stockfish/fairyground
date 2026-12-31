@@ -344,6 +344,31 @@ export function ConvertFENtoSFEN(fen) {
   return sfen.join(" ");
 }
 
+export function DecompressCurrentMove(CurrentMove) {
+  if (typeof CurrentMove != "string") {
+    throw TypeError();
+  }
+  const indices = CurrentMove.split("-");
+  let i = 0,
+    j = 0;
+  let num = 0;
+  let result = [];
+  for (i = 0; i < indices.length; i++) {
+    if (indices[i].startsWith("*")) {
+      num = parseInt(indices[i].slice(1));
+      for (j = 0; j < num; j++) {
+        result.push(0);
+      }
+    } else {
+      num = parseInt(indices[i]);
+      if (num >= 0) {
+        result.push(num);
+      }
+    }
+  }
+  return result;
+}
+
 // export function ParseFEN(fen) {
 //     if (typeof fen!="string") {
 //       throw TypeError;

@@ -9,10 +9,10 @@ function AnalysisResult(Statistics, Name, DisplayAdvancedStatistics) {
     throw TypeError();
   }
   function display(number, total_moves) {
-    return (
-      number ||
-      (total_moves ? "(Dead drawn or mate in N, not computed)" : "N/A")
-    );
+    if (number != number || number == null) {
+      return total_moves ? "(Dead drawn or mate in N, not computed)" : "N/A";
+    }
+    return number;
   }
   let comment = `Automatic Analysis Result of ${Name}:\n`;
   comment += `Best moves: ${Statistics.BestMoves}\n`;

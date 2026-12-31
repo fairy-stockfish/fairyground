@@ -47,31 +47,6 @@ const MoveTextActionPartsMatcher = new RegExp("\\[.*?\\]", "g");
 //   }
 // }
 
-function DecompressCurrentMove(CurrentMove) {
-  if (typeof CurrentMove != "string") {
-    throw TypeError();
-  }
-  const indices = CurrentMove.split("-");
-  let i = 0,
-    j = 0;
-  let num = 0;
-  let result = [];
-  for (i = 0; i < indices.length; i++) {
-    if (indices[i].startsWith("*")) {
-      num = parseInt(indices[i].slice(1));
-      for (j = 0; j < num; j++) {
-        result.push(0);
-      }
-    } else {
-      num = parseInt(indices[i]);
-      if (num >= 0) {
-        result.push(num);
-      }
-    }
-  }
-  return result;
-}
-
 // class GameStateInformation {
 //   constructor(FFishBoardObject) {
 //     if (FFishBoardObject == null) {
@@ -308,7 +283,7 @@ export class ViewerWidget {
     }
     this.UpdateCurrentMove();
     let currentfen = game_state.CurrentFEN;
-    let moverround = game_state.CurrentMoverRound;
+    let moverround = game_state.CurrentMoverRound ? 0 : 1;
     if (this.CurrentMove == this.MoveTree.RootNode) {
       moverround = this.MoveTree.InitialMoverRound == 0 ? 1 : 0;
       if (ScrollMoveList) {
@@ -757,9 +732,6 @@ export class ViewerWidget {
     if (previousmainmovenode && previousmainmovenode.Move.MoverRound == 0) {
       previousmainmoveelement.Move2Element.textContent = "";
     }
-    if (tokens[0] && tokens[0].Move.TextBefore) {
-      movetree.RootNode.Move.TextAfter = tokens[0].Move.TextBefore;
-    }
     this.PreviousPositionButton.onclick = () => {
       if (this.CurrentMove.PreviousNode) {
         this.CurrentMove = this.CurrentMove.PreviousNode;
@@ -818,7 +790,7 @@ export class ViewerWidget {
           this.CurrentMove = this.CurrentMove.NextNodes[0];
         }
       } else if (typeof move_list == "string") {
-        const moves = DecompressCurrentMove(move_list);
+        const moves = util.DecompressCurrentMove(move_list);
         let i = 0;
         let next_index = 0;
         let pointer = this.MoveTree.RootNode;
