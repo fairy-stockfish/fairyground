@@ -61,6 +61,7 @@ export class AutomaticAnalysisHandler {
       throw TypeError();
     }
     this.TimePerMoveMilliseconds = TimePerMoveMilliseconds;
+    this.StartingMoves = "";
     this.MovesToAnalyze = MovesToAnalyze.filter(
       (value) => typeof value == "string",
     );
@@ -196,7 +197,7 @@ export class AutomaticAnalysisHandler {
       let move_eval;
       const next_position_moves =
         this.CurrentMoveIndex < this.MovesToAnalyze.length
-          ? this.MovesToAnalyze.slice(0, this.CurrentMoveIndex + 1).join(" ")
+          ? `${this.StartingMoves} ${this.MovesToAnalyze.slice(0, this.CurrentMoveIndex + 1).join(" ")}`.trim()
           : null;
       if (this.CurrentMoveIndex != 0) {
         if (!current_mover_is_first_mover) {

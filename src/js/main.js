@@ -22,6 +22,7 @@ import * as soundthemes from "./soundThemes.js";
 // import * as playercolor from "./playerColor.js";
 import * as variantinihandler from "./variantIniHandler.js";
 import * as symboleditor from "./symbolEditor.js";
+import * as replayhandler from "./replay.js";
 import * as lzmalib from "./lzma_d.js";
 import * as fge from "./binaryEngine.js";
 import * as fgs from "./savedGames.js";
@@ -286,6 +287,7 @@ let auto_analysis_handler = new autoanalysis.AutomaticAnalysisHandler(
   () => {},
 );
 let variants_ini_handler = new variantinihandler.VariantIniHandler();
+let replay_handler = new replayhandler.GameReplayHandler();
 // let player_color_manager = new playercolor.PlayerColorHandler();
 let ffishnotationobjects = null;
 var PositionVariantsDirectory = new Map();
@@ -575,6 +577,19 @@ class GameTree {
     }
     moves.reverse();
     pointer = MoveNode;
+    while (pointer.NextNodes[0]) {
+      pointer = pointer.NextNodes[0];
+      moves.push(pointer.Move.Move);
+    }
+    return moves.join(" ");
+  }
+
+  GetMoveListAfterMove(MoveNode) {
+    if (!(MoveNode instanceof moveutil.MoveTreeNode)) {
+      throw TypeError();
+    }
+    let pointer = MoveNode;
+    let moves = [];
     while (pointer.NextNodes[0]) {
       pointer = pointer.NextNodes[0];
       moves.push(pointer.Move.Move);
@@ -953,20 +968,18 @@ class GameTree {
     return result.join("\n");
   }
 
-  ForEachMove(Callback) {
-    if (typeof Callback != "function") {
-      throw TypeError();
-    }
+  ForEachMove() {
     let pointer = this.MoveTree.RootNode;
     let stack = [];
     let i = 0;
+    let moves = [];
     while (true) {
       if (i < pointer.NextNodes.length) {
         stack.push(i);
         pointer = pointer.NextNodes[i];
         i = 0;
       } else {
-        Callback(pointer.Move, pointer, stack.slice());
+        moves.push(pointer.Move);
         if (stack.length == 0) {
           break;
         }
@@ -974,53 +987,64 @@ class GameTree {
         pointer = pointer.PreviousNode;
       }
     }
+    return moves;
   }
 
-  ForEachMoveUntilMove(MoveNode, Callback) {
-    if (
-      !(MoveNode instanceof moveutil.MoveTreeNode) ||
-      typeof Callback != "function"
-    ) {
+  ForEachMoveOnMainLine() {
+    let pointer = this.MoveTree.RootNode;
+    let moves = [pointer.Move];
+    while (pointer.NextNodes[0]) {
+      pointer = pointer.NextNodes[0];
+      moves.push(pointer.Move);
+    }
+    return moves;
+  }
+
+  ForEachMoveUntilMove(MoveNode) {
+    if (!(MoveNode instanceof moveutil.MoveTreeNode)) {
       throw TypeError();
     }
     let pointer = MoveNode;
     let moves = [];
-    let i = 0;
     while (pointer.PreviousNode) {
-      moves.push(pointer);
+      moves.push(pointer.Move);
       pointer = pointer.PreviousNode;
     }
-    moves.push(this.MoveTree.RootNode);
-    moves.reverse();
-    for (i = 0; i < moves.length; i++) {
-      Callback(moves[i].Move, moves[i]);
-    }
+    moves.push(this.MoveTree.RootNode.Move);
+    return moves.reverse();
   }
 
-  ForEachMoveOnBranchOfMove(MoveNode, Callback) {
-    if (
-      !(MoveNode instanceof moveutil.MoveTreeNode) ||
-      typeof Callback != "function"
-    ) {
+  ForEachMoveAfterMove(MoveNode) {
+    if (!(MoveNode instanceof moveutil.MoveTreeNode)) {
       throw TypeError();
     }
     let pointer = MoveNode;
     let moves = [];
-    let i = 0;
+    while (pointer.NextNodes[0]) {
+      pointer = pointer.NextNodes[0];
+      moves.push(pointer.Move);
+    }
+    return moves;
+  }
+
+  ForEachMoveOnBranchOfMove(MoveNode) {
+    if (!(MoveNode instanceof moveutil.MoveTreeNode)) {
+      throw TypeError();
+    }
+    let pointer = MoveNode;
+    let moves = [];
     while (pointer.PreviousNode) {
-      moves.push(pointer);
+      moves.push(pointer.Move);
       pointer = pointer.PreviousNode;
     }
-    moves.push(this.MoveTree.RootNode);
+    moves.push(this.MoveTree.RootNode.Move);
     moves.reverse();
     pointer = MoveNode;
     while (pointer.NextNodes[0]) {
       pointer = pointer.NextNodes[0];
-      moves.push(pointer);
+      moves.push(pointer.Move);
     }
-    for (i = 0; i < moves.length; i++) {
-      Callback(moves[i].Move, moves[i]);
-    }
+    return moves;
   }
 
   ToString(Notation, AlwaysShowResult) {
@@ -1230,6 +1254,7 @@ class GameTree {
     headers.forEach((value, key) => {
       header_items.push(`${key}\x03${value}`);
     });
+    tmpboard.delete();
     return `${header_items.join("\x02")}\x01${tree_items.join("\x02")}`;
   }
 
@@ -1368,6 +1393,7 @@ class GameTree {
     let move_css = "";
     let pgn_container_vnodes = [];
     let vnode_types = [];
+    let is_variation_move_of_current_move = false;
     let variation_move_vnodes = [];
     let variation_move_info = {
       moveturns: [],
@@ -1435,14 +1461,14 @@ class GameTree {
     let _info_struct_pointer = info_struct;
     previous_onclick_handler = (event) => {
       if (event instanceof PointerEvent) {
-        if (isGameStarted.checked) {
+        if (isGameStarted.checked || checkboxIsReplayMode.checked) {
           onMoveElementClicked(_info_struct_pointer, event.target);
         } else {
           if (
             _info_struct_pointer.moves !=
             textMoves.value.trim().replace(SpaceReplacer, " ")
           ) {
-            PgnDivDisableAutoScrollOnPositionChange = true;
+            PgnDivDisableAutoScrollOnPositionChange = event.isTrusted;
             textMoves.value = _info_struct_pointer.moves;
             buttonSetFen.click();
           }
@@ -1595,23 +1621,26 @@ class GameTree {
           let info_struct_pointer = info_struct; // Create new pointer variable to point to correct object, as info_struct will be overwritten in the loop
           previous_onclick_handler = (event) => {
             if (event instanceof PointerEvent) {
-              if (isGameStarted.checked) {
+              if (isGameStarted.checked || checkboxIsReplayMode.checked) {
                 onMoveElementClicked(info_struct_pointer, event.target);
               } else {
                 if (
                   info_struct_pointer.moves !=
                   textMoves.value.trim().replace(SpaceReplacer, " ")
                 ) {
-                  PgnDivDisableAutoScrollOnPositionChange = true;
+                  PgnDivDisableAutoScrollOnPositionChange = event.isTrusted;
                   textMoves.value = info_struct_pointer.moves;
                   buttonSetFen.click();
                 }
               }
             }
           };
+          is_variation_move_of_current_move =
+            tokens[i].Node != this.CurrentMove &&
+            tokens[i].Node.PreviousNode == this.CurrentMove.PreviousNode;
           pgn_container_vnodes.push(
             m(
-              `p.position-display-label${tokens[i].Node == this.CurrentMove ? ".current-move" : ""}`,
+              `p.position-display-label${tokens[i].Node == this.CurrentMove ? ".current-move" : ""}${is_variation_move_of_current_move ? ".current-move-variation" : ""}`,
               {
                 onclick: previous_onclick_handler,
                 title: glyph_texts.join("\n\n"),
@@ -1984,10 +2013,12 @@ class GameTree {
       const KEEP_BRACKETS = Mode.endsWith("-bracket");
       function generate_move_element(move_element, is_final_move = false) {
         if (move_element.first_move_elements.length == 0) {
-          move_element.first_move_elements = "...";
+          move_element.first_move_elements = m("p.placeholder-label", "...");
         }
         if (move_element.second_move_elements.length == 0) {
-          move_element.second_move_elements = is_final_move ? null : "...";
+          move_element.second_move_elements = is_final_move
+            ? null
+            : m("p.placeholder-label", "...");
         }
         return m("div.move-grid", [
           move_element.move_number,
@@ -4288,11 +4319,13 @@ document.addEventListener("onpageload", () => {
     const moveinput = document.getElementById("move");
     const setposition = document.getElementById("setpos");
     const isgamestarted = document.getElementById("isgamestarted");
+    const isreplaymode = document.getElementById("isreplaymode");
     if (
       !moveinput ||
       !setposition ||
       setposition.disabled ||
-      (isgamestarted && isgamestarted.checked)
+      (isgamestarted && isgamestarted.checked) ||
+      (isreplaymode && isreplaymode.checked)
     ) {
       return;
     }
@@ -4437,7 +4470,7 @@ const App = () => {
   let play_white = false;
   let play_black = false;
   let play_move = false;
-  let review_mode = false;
+  let replay_mode = false;
   let board_setup_mode = false;
   let advanced_time_control = false;
   let during_play = false;
@@ -4541,6 +4574,7 @@ const App = () => {
   let integer_auto_analysis_time = default_auto_analysis_time;
   let mainline_move_length = 0;
   let displayed_position_move_length = 0;
+  let from_displayed_position_move_length = 0;
   let auto_analysis_move_mode = 0;
   let auto_analysis_evaluation_history_graph = null;
 
@@ -6243,7 +6277,7 @@ const App = () => {
   };
 
   const displayGameResult = () => {
-    if (review_mode || board_setup_mode) {
+    if (board_setup_mode) {
       return;
     }
     let elem = document.getElementById("gameresultcontainermain");
@@ -6374,7 +6408,7 @@ const App = () => {
               }
             } else if (line.startsWith(" ")) {
             } else {
-              if (!review_mode && line.startsWith("bestmove") && play_move) {
+              if (!replay_mode && line.startsWith("bestmove") && play_move) {
                 play_move = false;
                 if (analysis_mode) {
                   return;
@@ -7411,7 +7445,7 @@ const App = () => {
         editor &&
         !editor.checked &&
         !board_setup_mode &&
-        !review_mode &&
+        !replay_mode &&
         !advanced_time_control &&
         !engine_match_mode
       ) {
@@ -8168,19 +8202,23 @@ const App = () => {
     }
   };
   const playerName = (game, fallback, side) => {
-    if (app_mode != "play") {
-      return fallback;
+    if (app_mode == "play") {
+      if (game.player == "fsf") {
+        return "Fairy-Stockfish";
+      }
+      if (game.player == "ext") {
+        return externalEngineName(side);
+      }
+      if (game.player == "random") {
+        return "Random mover";
+      }
+      return "You";
+    } else if (replay_mode) {
+      return (
+        gametree.GameHeaders.get(side == "white" ? "White" : "Black") || "?"
+      );
     }
-    if (game.player == "fsf") {
-      return "Fairy-Stockfish";
-    }
-    if (game.player == "ext") {
-      return externalEngineName(side);
-    }
-    if (game.player == "random") {
-      return "Random mover";
-    }
-    return "You";
+    return fallback;
   };
   const playerIcon = (game) =>
     app_mode == "play" && isEngineSide(game)
@@ -8361,6 +8399,8 @@ const App = () => {
     }
     app_mode = "play";
     applyPlayerSettings();
+    gametree.GameHeaders.set("White", playerName(game_white, "", "white"));
+    gametree.GameHeaders.set("Black", playerName(game_black, "", "black"));
     m.redraw();
     window.setTimeout(() => {
       if (!gameRunning()) {
@@ -8622,17 +8662,38 @@ const App = () => {
     };
   };
 
-  const startAutoAnalysis = (time, side, is_to_current_move) => {
+  const estimateAutoAnalysisTime = () => {
+    let move_length = 0;
+    if (auto_analysis_move_mode == 0) {
+      move_length = mainline_move_length;
+    } else if (auto_analysis_move_mode == 1) {
+      move_length = displayed_position_move_length;
+    } else if (auto_analysis_move_mode == 2) {
+      move_length = from_displayed_position_move_length;
+    }
+    return (auto_analysis_time + 100) * move_length;
+  };
+
+  const startAutoAnalysis = (time, side, mode) => {
     if (!ffish) {
       return;
     }
-    const mainline_moves = is_to_current_move
-      ? gametree.GetMoveListOfMove(gametree.CurrentMove)
-      : gametree.GetMainLineMoveList();
+    let analysis_moves = "";
+    let starting_moves = "";
+    if (mode == 0) {
+      analysis_moves = gametree.GetMainLineMoveList();
+    } else if (mode == 1) {
+      analysis_moves = gametree.GetMoveListOfMove(gametree.CurrentMove);
+    } else if (mode == 2) {
+      starting_moves = gametree.GetMoveListOfMove(gametree.CurrentMove);
+      analysis_moves = gametree.GetMoveListAfterMove(gametree.CurrentMove);
+    }
     const mainline_move_list =
-      mainline_moves == "" ? [] : mainline_moves.split(" ");
+      analysis_moves == "" ? [] : analysis_moves.split(" ");
+    const starting_move_list =
+      starting_moves == "" ? [] : starting_moves.split(" ");
     const eval_scores = [];
-    const san_moves = ["(Initial position)"];
+    const san_moves = [];
     const notation_index = simplenotations.indexOf(
       dropdownNotationSystem[dropdownNotationSystem.selectedIndex].value,
     );
@@ -8645,9 +8706,46 @@ const App = () => {
       gametree.Is960,
     );
     let i = 0;
+    let initial_mover = "";
+    let is_half_move_mode =
+      dropdownPGNStyle[dropdownPGNStyle.selectedIndex].value.includes("half");
+    let half_move_number = 0;
+    let turn;
+    if (starting_moves) {
+      let last_move = starting_move_list[starting_move_list.length - 1];
+      if (starting_move_list.length > 1) {
+        tmpboard.pushMoves(starting_move_list.slice(0, -1).join(" "));
+      }
+      turn = tmpboard.turn();
+      half_move_number =
+        tmpboard.fullmoveNumber() * 2 - (tmpboard.turn() ? 1 : 0);
+      san_moves.push(tmpboard.sanMove(last_move, notation));
+      if (is_half_move_mode) {
+        san_moves[0] = `${half_move_number}. ${san_moves[0]}`;
+      } else {
+        san_moves[0] = `${Math.ceil(half_move_number / 2)}${turn ? "." : "..."} ${san_moves[0]}`;
+      }
+      tmpboard.push(last_move);
+    } else {
+      san_moves.push("(Initial position)");
+    }
+    turn = tmpboard.turn();
+    half_move_number =
+      tmpboard.fullmoveNumber() * 2 - (tmpboard.turn() ? 1 : 0);
+    initial_mover = turn ? "white" : "black";
     for (i = 0; i < mainline_move_list.length; i++) {
       san_moves.push(tmpboard.sanMove(mainline_move_list[i], notation));
       tmpboard.push(mainline_move_list[i]);
+    }
+    for (i = 1; i < san_moves.length; i++) {
+      if (is_half_move_mode) {
+        san_moves[i] = `${half_move_number}. ${san_moves[i]}`;
+      } else {
+        san_moves[i] =
+          `${Math.ceil(half_move_number / 2)}${turn ? "." : "..."} ${san_moves[i]}`;
+      }
+      half_move_number++;
+      turn = !turn;
     }
     const board_result = getBoardResult(tmpboard);
     const move_to_analyze_count =
@@ -8657,7 +8755,7 @@ const App = () => {
     auto_analysis_started = true;
     auto_analysis_handler = new autoanalysis.AutomaticAnalysisHandler(
       time,
-      gametree.OriginalFEN.includes(" w ") ? "white" : "black",
+      initial_mover,
       mainline_move_list,
       side,
       (
@@ -8738,6 +8836,7 @@ const App = () => {
           document.getElementById("autoanalysis-evalhistory"),
         );
     }
+    auto_analysis_handler.StartingMoves = starting_moves;
     auto_analysis_handler.AnnotateAllMoves =
       document.getElementById("markallmoves").checked;
     auto_analysis_handler.FinalMoveBoardResult = board_result;
@@ -8745,7 +8844,7 @@ const App = () => {
     auto_analysis_evaluation_history_graph.SetEvaluationHistory([], []);
     auto_analysis_evaluation_history_graph.SetCurrentIndex(-1);
     document.getElementById("autoanalysis").classList.add("hidden");
-    textMoves.value = "";
+    textMoves.value = starting_moves;
     buttonSetFen.click();
     setTimeout(() => {
       setAnalysisMode(true);
@@ -8762,6 +8861,83 @@ const App = () => {
     auto_analysis_handler.StopAnalysis();
     setAnalysisMode(false);
     updatePGNDivision();
+  };
+
+  const startReplay = () => {
+    const mode = selectGameReplayMode.selectedIndex;
+    const replay_move = selectGameReplayMove.selectedIndex;
+    const movetime = parseInt(inputGameReplayTime.value) || -1;
+    const mintime = parseInt(inputGameReplayMinTime.value) || -1;
+    const maxtime = parseInt(inputGameReplayMaxTime.value) || -1;
+    const reviewtime = parseInt(inputGameReplayReviewTime.value) || -1;
+    const realtime_move_times = [];
+    const poor_move_marks = [];
+    const move_parser = (move) => {
+      if (move instanceof moveutil.Move) {
+        const parsed_text = moveutil.ParseTextActions(move.TextAfter);
+        const movetime = parsed_text.get("movetime");
+        const symbols = move.Symbol;
+        if (movetime) {
+          realtime_move_times.push(parseInt(movetime) || -1);
+        } else {
+          realtime_move_times.push(-1);
+        }
+        poor_move_marks.push(
+          symbols.includes("$2") ||
+            symbols.includes("$4") ||
+            symbols.includes("$6"),
+        );
+      }
+    };
+    let replay_moves = "";
+    let starting_moves = "";
+    if (maxtime > 0 && mintime > maxtime) {
+      alert(
+        "Cannot start replay because minimum display time is greater than maximum display time",
+      );
+      return;
+    }
+    replay_handler = new replayhandler.GameReplayHandler();
+    replay_handler.Mode = mode;
+    if (replay_move == 0) {
+      replay_moves = gametree.GetMainLineMoveList();
+      gametree.ForEachMoveOnMainLine().slice(1).forEach(move_parser);
+    } else if (replay_move == 1) {
+      replay_moves = gametree.GetMoveListOfMove(gametree.CurrentMove);
+      gametree
+        .ForEachMoveUntilMove(gametree.CurrentMove)
+        .slice(1)
+        .forEach(move_parser);
+    } else if (replay_move == 2) {
+      replay_moves = gametree.GetMoveListAfterMove(gametree.CurrentMove);
+      starting_moves = gametree.GetMoveListOfMove(gametree.CurrentMove);
+      gametree.ForEachMoveAfterMove(gametree.CurrentMove).forEach(move_parser);
+    }
+    replay_handler.MovesToReplay = replay_moves ? replay_moves.split(" ") : [];
+    replay_handler.StartingMoves = starting_moves;
+    replay_handler.SetReplayTimeSettings(
+      movetime,
+      mintime,
+      maxtime,
+      reviewtime,
+    );
+    replay_handler.RealTimeMoveTimes = realtime_move_times;
+    replay_handler.PoorMoveMark = poor_move_marks;
+    replay_handler.OnNextMoveCallback = (move_list) => {
+      console.log(move_list);
+      textMoves.value = move_list;
+      buttonSetFen.click();
+    };
+    replay_handler.OnReplayStoppedCallback = stopReplay;
+    replay_mode = true;
+    divGameReplay.classList.add("hidden");
+    replay_handler.StartReplay();
+  };
+
+  const stopReplay = () => {
+    replay_handler.StopReplay();
+    replay_mode = false;
+    m.redraw();
   };
 
   // Board editor piece palette: mirrors the options of the (hidden)
@@ -8830,7 +9006,8 @@ const App = () => {
     board_setup_mode ||
     engine_match_mode ||
     during_play ||
-    during_engine_match;
+    during_engine_match ||
+    replay_mode;
 
   // Start the engine with the current settings (the former "Go").
   const startEngineNow = () => {
@@ -8932,7 +9109,7 @@ const App = () => {
           "button.pickbtn.variantpick",
           {
             type: "button",
-            disabled: !is_ready || review_mode || board_setup_mode,
+            disabled: !is_ready || replay_mode || board_setup_mode,
             title: "Choose the chess variant",
             onclick: () => {
               variant_picker_open = true;
@@ -8988,7 +9165,7 @@ const App = () => {
             m(
               "select#dropdown-varianttype",
               {
-                disabled: !is_ready || review_mode || board_setup_mode,
+                disabled: !is_ready || replay_mode || board_setup_mode,
                 title:
                   "The available types or categories of variants are shown in this list. Select one to see available variants in next dropdown.",
                 onchange: (e) => {
@@ -9004,7 +9181,7 @@ const App = () => {
             m(
               "select#dropdown-variant",
               {
-                disabled: !is_ready || review_mode || board_setup_mode,
+                disabled: !is_ready || replay_mode || board_setup_mode,
                 title:
                   "The available variants of the selected type are shown in this list. Select one to start a game of that variant.",
                 onchange: (e) => {
@@ -9022,7 +9199,7 @@ const App = () => {
             m(
               "select#dropdown-posvarianttype",
               {
-                disabled: !is_ready || review_mode,
+                disabled: !is_ready || replay_mode,
                 title:
                   "The available types or categories of custom positions of this variant are shown in this list. Select one to see available positions in next dropdown.",
               },
@@ -9031,7 +9208,7 @@ const App = () => {
             m(
               "select#dropdown-posvariantname",
               {
-                disabled: !is_ready || review_mode,
+                disabled: !is_ready || replay_mode,
                 title:
                   "The available custom positions of the selected type are shown in this list. Select one to set the position.",
               },
@@ -9046,7 +9223,7 @@ const App = () => {
           {
             type: "button",
             hidden: app_mode == "setup",
-            disabled: !is_ready || review_mode || during_engine_match,
+            disabled: !is_ready || replay_mode || during_engine_match,
             title: "New game: players, strength and time control",
             onclick: () => {
               newgame_open = true;
@@ -9059,7 +9236,7 @@ const App = () => {
           {
             type: "button",
             hidden: app_mode != "analysis",
-            disabled: !is_ready || review_mode,
+            disabled: !is_ready || replay_mode,
             title: "Set up a position: board editor, FEN and moves",
             onclick: () => {
               enterSetup();
@@ -9182,7 +9359,7 @@ const App = () => {
         {
           onwheel: (event) => {
             if (event instanceof WheelEvent) {
-              if (!game_started && !board_setup_mode) {
+              if (!game_started && !board_setup_mode && !replay_mode) {
                 event.stopPropagation();
                 event.preventDefault();
                 if (event.ctrlKey) {
@@ -9353,7 +9530,7 @@ const App = () => {
               "button#initialposition.iconbtn",
               {
                 type: "button",
-                disabled: !is_ready,
+                disabled: !is_ready || replay_mode,
                 title:
                   "Initial position\nClick to display the initial position of current game.",
               },
@@ -9363,7 +9540,7 @@ const App = () => {
               "button#previousposition.iconbtn",
               {
                 type: "button",
-                disabled: !is_ready,
+                disabled: !is_ready || replay_mode,
                 title:
                   "Previous position\nClick to display previous position of the displayed position.",
               },
@@ -9373,7 +9550,7 @@ const App = () => {
               "button#nextposition.iconbtn",
               {
                 type: "button",
-                disabled: !is_ready,
+                disabled: !is_ready || replay_mode,
                 title:
                   "Next position\nClick to display next position of the displayed position.",
               },
@@ -9383,7 +9560,7 @@ const App = () => {
               "button#finalposition.iconbtn",
               {
                 type: "button",
-                disabled: !is_ready,
+                disabled: !is_ready || replay_mode,
                 title:
                   "Final position\nClick to display the latest position of the displayed position.",
               },
@@ -9393,11 +9570,31 @@ const App = () => {
               "button#currentposition.iconbtn",
               {
                 type: "button",
-                disabled: !is_ready,
+                disabled: !is_ready || replay_mode,
                 title:
                   "Current position\nClick to display the latest position of current game.",
               },
               icon("current"),
+            ),
+            m(
+              "button#replaymode.iconbtn",
+              {
+                type: "button",
+                disabled: !is_ready,
+                title: replay_mode
+                  ? "Stop Replay\nClick to exit replay mode."
+                  : "Replay\nClick to setup replay mode.",
+                onclick: () => {
+                  if (replay_mode) {
+                    stopReplay();
+                  } else {
+                    document
+                      .getElementById("gamereplay")
+                      .classList.remove("hidden");
+                  }
+                },
+              },
+              replay_mode ? icon("stop") : icon("play"),
             ),
           ]),
           m("div.internals", [
@@ -9407,6 +9604,9 @@ const App = () => {
               title:
                 "The half number to the half move to display (A turn that both player make a move is 1 full move, 2 half moves).",
               min: 0,
+            }),
+            m("input[type=checkbox]#isreplaymode", {
+              checked: replay_mode,
             }),
             // m(
             //   "button#specifiedposition.iconbtn",
@@ -9425,7 +9625,11 @@ const App = () => {
             "button#undo.iconbtn",
             {
               type: "button",
-              disabled: !is_ready || review_mode || board_setup_mode,
+              disabled:
+                !is_ready ||
+                replay_mode ||
+                board_setup_mode ||
+                gametree.CurrentMove == gametree.MoveTree.RootNode,
               title: "Undo\nClick to undo last move.",
             },
             icon("undo"),
@@ -9470,16 +9674,6 @@ const App = () => {
           "p.hint",
           { hidden: !(app_mode == "play" && engine_match_mode) },
           `Engine match: ${engine_match_played_game_count} / ${engine_match_total_game_count} games played · ${playerColor(mover_color_scheme, "white")} ${engine_match_white_wins} · ${playerColor(mover_color_scheme, "black")} ${engine_match_black_wins} · Draws ${engine_match_draws}`,
-        ),
-        m(
-          "p#reviewmodenote1",
-          { hidden: !review_mode },
-          "Review mode enabled.",
-        ),
-        m(
-          "p#reviewmodenote2",
-          { hidden: !review_mode },
-          "You can go to previous moves played to analyze your game, but you cannot make changes to the game. To exit review mode, click <reset>, <current position> or <start here>.",
         ),
       ]),
     ]);
@@ -9636,7 +9830,7 @@ const App = () => {
                 app_mode != "analysis"
                   ? "Switch to Analysis in the top bar to analyse."
                   : analysisBlocked()
-                    ? "Analysis is not available during a timed game, an engine match or while editing the board."
+                    ? "Analysis is not available during a timed game, an engine match, a replay or while editing the board."
                     : "Toggle engine analysis of the current position.",
               onclick: () => {
                 setAnalysisMode(!analysis_mode);
@@ -9663,6 +9857,8 @@ const App = () => {
                 const displayed_position_move_list = gametree.GetMoveListOfMove(
                   gametree.CurrentMove,
                 );
+                const from_displayed_position_move_list =
+                  gametree.GetMoveListAfterMove(gametree.CurrentMove);
                 if (main_line_move_list == "") {
                   mainline_move_length = 1;
                 } else {
@@ -9674,6 +9870,12 @@ const App = () => {
                 } else {
                   displayed_position_move_length =
                     displayed_position_move_list.split(" ").length + 1;
+                }
+                if (from_displayed_position_move_list == "") {
+                  from_displayed_position_move_length = 1;
+                } else {
+                  from_displayed_position_move_length =
+                    from_displayed_position_move_list.split(" ").length + 1;
                 }
                 auto_analysis_time = use_integer_inputs
                   ? integer_auto_analysis_time
@@ -9756,11 +9958,11 @@ const App = () => {
             "button.sm",
             {
               type: "button",
-              disabled: !is_ready || review_mode,
+              disabled: !is_ready || replay_mode,
               title:
                 "Game library\nClick to open PGN file and EPD file parser.",
               onclick: () => {
-                if (!is_ready || review_mode) {
+                if (!is_ready || replay_mode) {
                   return;
                 }
                 if (ffish) {
@@ -9802,7 +10004,13 @@ const App = () => {
         ]),
         m(
           "div#pgn-operation-container.pgntools",
-          { hidden: !advanced_pgn_mode || pgn_div_mode != 0 || game_started },
+          {
+            hidden:
+              !advanced_pgn_mode ||
+              pgn_div_mode != 0 ||
+              game_started ||
+              replay_mode,
+          },
           [
             m("div.row", [
               m("span.label", "PGN tools"),
@@ -10611,7 +10819,7 @@ const App = () => {
               "p#set",
               {
                 onclick: () => {
-                  if (review_mode) {
+                  if (replay_mode) {
                     return;
                   }
                   play_move = false;
@@ -10839,7 +11047,7 @@ const App = () => {
               !is_ready ||
               during_engine_match ||
               analysis_mode ||
-              review_mode ||
+              replay_mode ||
               board_setup_mode ||
               random_mover_white ||
               random_mover_black,
@@ -10867,12 +11075,12 @@ const App = () => {
                   {
                     type: "button",
                     title: "Click to start a series of engine vs engine games.",
-                    disabled: !is_ready || during_engine_match || review_mode,
+                    disabled: !is_ready || during_engine_match || replay_mode,
                     onclick: () => {
                       if (
                         !engine_match_mode ||
                         during_engine_match ||
-                        review_mode
+                        replay_mode
                       ) {
                         return;
                       }
@@ -11010,12 +11218,12 @@ const App = () => {
                     type: "button",
                     title:
                       "Click to save the games played in engine match to PGN file.",
-                    disabled: !is_ready || during_engine_match || review_mode,
+                    disabled: !is_ready || during_engine_match || replay_mode,
                     onclick: () => {
                       if (
                         !engine_match_mode ||
                         during_engine_match ||
-                        review_mode
+                        replay_mode
                       ) {
                         return;
                       }
@@ -11086,7 +11294,7 @@ const App = () => {
               title:
                 "Input the Forsyth-Edwards Notation (FEN) of the position you want to load. Leave it blank to use default position.",
               maxlength: 9999,
-              disabled: !is_ready || review_mode,
+              disabled: !is_ready || replay_mode,
               onkeyup: (e) => {
                 if (e.keyCode != 13) {
                   e.redraw = false;
@@ -11103,7 +11311,7 @@ const App = () => {
               title:
                 "Input the moves in UCI format based on the FEN. Leave it blank to indicate no move.",
               maxlength: 9999,
-              disabled: !is_ready || review_mode,
+              disabled: !is_ready || replay_mode,
               onkeyup: (e) => {
                 if (e.keyCode != 13) {
                   e.redraw = false;
@@ -11118,12 +11326,9 @@ const App = () => {
               "button#setpos.primary",
               {
                 type: "button",
-                disabled: !is_ready || review_mode,
+                disabled: !is_ready,
                 title: "Click to set the FEN and the moves to the board.",
                 onclick: () => {
-                  if (review_mode) {
-                    return;
-                  }
                   resetTimer();
                   stockfish.postMessage(`stop`);
                   stockfish.postMessage(`ucinewgame`);
@@ -11157,7 +11362,7 @@ const App = () => {
               "button#restart",
               {
                 type: "button",
-                disabled: !is_ready || review_mode,
+                disabled: !is_ready || replay_mode,
                 title:
                   "Click to clear the moves and set the position to initial position.",
               },
@@ -11175,7 +11380,7 @@ const App = () => {
               type: "button",
               disabled:
                 !is_ready ||
-                review_mode ||
+                replay_mode ||
                 !positionVariantsFor(currentVariantId()),
               title: positionVariantsFor(currentVariantId())
                 ? "Choose a start position for this variant"
@@ -11205,7 +11410,7 @@ const App = () => {
             "button#aboutposition.sm",
             {
               type: "button",
-              disabled: !is_ready || review_mode,
+              disabled: !is_ready || replay_mode,
               title:
                 "Position info\nClick to show the information of current selected custom position (position variant).",
             },
@@ -11215,7 +11420,7 @@ const App = () => {
             "button#aboutvariant.sm",
             {
               type: "button",
-              disabled: !is_ready || review_mode,
+              disabled: !is_ready || replay_mode,
               title:
                 "Variant info\nClick to show the information and the wiki page (if it has, otherwise not shown) of current variant.",
               onclick: () => {
@@ -11262,12 +11467,12 @@ const App = () => {
           m("input[type=checkbox]#isboardsetup", {
             checked: board_setup_mode,
             disabled:
-              review_mode ||
+              replay_mode ||
               during_play ||
               engine_match_mode ||
               during_engine_match,
             title:
-              review_mode ||
+              replay_mode ||
               during_play ||
               engine_match_mode ||
               during_engine_match
@@ -11577,7 +11782,7 @@ const App = () => {
       !ini_busy &&
       !!editor_api &&
       app_mode == "analysis" &&
-      !review_mode &&
+      !replay_mode &&
       !board_setup_mode &&
       !during_engine_match;
     const load_ini_title =
@@ -12344,7 +12549,7 @@ const App = () => {
               checked: advanced_time_control,
               disabled:
                 app_mode != "play" ||
-                review_mode ||
+                replay_mode ||
                 board_setup_mode ||
                 during_play ||
                 during_engine_match,
@@ -12500,7 +12705,7 @@ const App = () => {
               hidden: true,
               disabled:
                 !is_ready ||
-                review_mode ||
+                replay_mode ||
                 !advanced_time_control ||
                 app_mode != "play",
               title: "Click to start a game in advanced timing system.",
@@ -12518,7 +12723,7 @@ const App = () => {
               type: "button",
               disabled:
                 !is_ready ||
-                review_mode ||
+                replay_mode ||
                 board_setup_mode ||
                 during_engine_match,
               title: "Start the game with these settings.",
@@ -13350,7 +13555,7 @@ const App = () => {
                 m("span", "Show moves dialog"),
                 m("input[type=checkbox]#showmovediv", {
                   checked: select_move_dialog,
-                  disabled: review_mode || board_setup_mode,
+                  disabled: replay_mode || board_setup_mode,
                   onclick: () => {
                     select_move_dialog = !select_move_dialog;
                     localStorage.setItem("ShowMovesDialog", select_move_dialog);
@@ -13680,7 +13885,8 @@ const App = () => {
                     !is_ready ||
                     during_engine_match ||
                     during_play ||
-                    review_mode ||
+                    game_started ||
+                    replay_mode ||
                     board_setup_mode,
                   onclick: () => {
                     fischer_random_mode = !fischer_random_mode;
@@ -13700,7 +13906,7 @@ const App = () => {
               m(
                 "select#moveinput",
                 {
-                  disabled: review_mode,
+                  disabled: replay_mode,
                   title:
                     "How pieces are moved: by dragging, by clicking the piece and then the target square, or either.",
                   onchange: (e) => {
@@ -13748,7 +13954,7 @@ const App = () => {
               m(
                 "select#dropdown-quickpromotion",
                 {
-                  disabled: !is_ready || review_mode || board_setup_mode,
+                  disabled: !is_ready || replay_mode || board_setup_mode,
                   title:
                     "Select an option to make the promotion or demotion automatically if available.",
                 },
@@ -13880,9 +14086,9 @@ const App = () => {
         ]),
         m("div.hr"),
         m("div#pageheader"),
-        m("div#misc", { hidden: during_play }, [
+        m("div#misc", { hidden: during_play || game_started || replay_mode }, [
           m("span.sect", "Custom data files"),
-          m("div", { hidden: during_play }, [
+          m("div", [
             m("span.filename", [
               "variants.ini ",
               helpButton(
@@ -13891,12 +14097,12 @@ const App = () => {
             ]),
             m("input#variants-ini", {
               type: "file",
-              disabled: !is_ready || review_mode || board_setup_mode,
+              disabled: !is_ready || replay_mode || board_setup_mode,
               onchange: onSelectVariantsFile,
               accept: ".ini",
             }),
           ]),
-          m("div", { hidden: during_play }, [
+          m("div", [
             m("span.filename", [
               "positionvariants.txt ",
               helpButton(
@@ -13905,11 +14111,11 @@ const App = () => {
             ]),
             m("input#posvariant-txt", {
               type: "file",
-              disabled: !is_ready || review_mode || board_setup_mode,
+              disabled: !is_ready || replay_mode || board_setup_mode,
               accept: ".txt",
             }),
           ]),
-          m("div", { hidden: during_play }, [
+          m("div", [
             m("span.filename", [
               "User piece graphics ",
               helpButton(
@@ -13920,11 +14126,11 @@ const App = () => {
               type: "file",
               accept: "image/*",
               multiple: true,
-              disabled: !is_ready || review_mode || board_setup_mode,
+              disabled: !is_ready || replay_mode || board_setup_mode,
               onchange: onSelectUserGraphics,
             }),
           ]),
-          m("div", { hidden: during_play }, [
+          m("div", [
             m("span.filename", [
               "variantsettings.txt ",
               helpButton(
@@ -13933,7 +14139,7 @@ const App = () => {
             ]),
             m("input#variantsettings-txt", {
               type: "file",
-              disabled: !is_ready || review_mode || board_setup_mode,
+              disabled: !is_ready || replay_mode || board_setup_mode,
               onchange: onSelectVariantSettings,
               accept: ".txt",
             }),
@@ -13998,7 +14204,7 @@ const App = () => {
             { title: "Use regular expression to match moves." },
             [
               m("input[type=checkbox]#regexp1.box", {
-                disabled: review_mode || board_setup_mode,
+                disabled: replay_mode || board_setup_mode,
               }),
               m("span", "Regular Expression"),
             ],
@@ -14037,21 +14243,21 @@ const App = () => {
           }),
           m("label.toggle", [
             m("input[type=checkbox]#isdrop.box", {
-              disabled: review_mode || board_setup_mode,
+              disabled: replay_mode || board_setup_mode,
               checked: true,
             }),
             m("span", "Include drops"),
           ]),
           m("label.toggle", [
             m("input[type=checkbox]#haswallgating.box", {
-              disabled: review_mode || board_setup_mode,
+              disabled: replay_mode || board_setup_mode,
               checked: true,
             }),
             m("span", "Include moves having wall gating"),
           ]),
           m("label.toggle", [
             m("input[type=checkbox]#haspiecechange.box", {
-              disabled: review_mode || board_setup_mode,
+              disabled: replay_mode || board_setup_mode,
               checked: true,
             }),
             m(
@@ -14160,9 +14366,18 @@ const App = () => {
               type: "button",
               title:
                 "Click to move the position on mini board to main board for further investigation.",
-              disabled: during_play || during_engine_match || game_started,
+              disabled:
+                during_play ||
+                during_engine_match ||
+                game_started ||
+                replay_mode,
               onclick: () => {
-                if (during_play || during_engine_match || game_started) {
+                if (
+                  during_play ||
+                  during_engine_match ||
+                  game_started ||
+                  replay_mode
+                ) {
                   return;
                 }
                 const chessgroundmini =
@@ -14617,6 +14832,15 @@ const App = () => {
                 },
                 "To displayed position",
               ),
+              m(
+                "option",
+                {
+                  value: "fromcurrent",
+                  title:
+                    "Analyze all main line moves starting from displayed position.",
+                },
+                "From displayed position",
+              ),
             ],
           ),
         ]),
@@ -14674,7 +14898,7 @@ const App = () => {
         ),
         m(
           "p#autoanalysis-estimatedtime",
-          `Estimated time: ${formatClock((auto_analysis_time + 100) * (auto_analysis_move_mode == 0 ? mainline_move_length : displayed_position_move_length))}`,
+          `Estimated time: ${formatClock(estimateAutoAnalysisTime())}`,
         ),
         m("div#autoanalysis-control.control-buttons", [
           m(
@@ -14698,8 +14922,7 @@ const App = () => {
                 startAutoAnalysis(
                   auto_analysis_time,
                   document.getElementById("autoanalysis-side").value,
-                  document.getElementById("autoanalysis-move").selectedIndex ==
-                    1,
+                  document.getElementById("autoanalysis-move").selectedIndex,
                 );
               },
             },
@@ -14859,6 +15082,136 @@ const App = () => {
         m("div.control-buttons", [
           m("button#puzzlesettings-cancel.ghost", { type: "button" }, "Cancel"),
           m("button#puzzlesettings-save.primary", { type: "button" }, "Save"),
+        ]),
+      ]),
+      m("div#gamereplay.hidden.popup", [
+        m("p.title", "Game Replay"),
+        m("div", [
+          m("p", "Replay mode:"),
+          m(
+            "select#gamereplay-mode",
+            {
+              title: "Choose how long the moves are displayed in game replay.",
+            },
+            [
+              m(
+                "option",
+                {
+                  value: "fixed",
+                  title: "Display each move for a fixed time.",
+                },
+                "Fixed time",
+              ),
+              m(
+                "option",
+                {
+                  value: "realtime",
+                  title:
+                    "Display each move for the recorded time that had taken to play the move in the game.",
+                },
+                "Real time",
+              ),
+              m(
+                "option",
+                {
+                  value: "review",
+                  title:
+                    "Display each move for a fixed time, and poor moves (?!, ?, ??) can be set to display for another fixed time.",
+                },
+                "Review",
+              ),
+            ],
+          ),
+        ]),
+        m("div", [
+          m("p", "Moves to replay:"),
+          m(
+            "select#gamereplay-move",
+            {
+              title: "Choose which moves to replay.",
+            },
+            [
+              m(
+                "option",
+                {
+                  value: "mainline",
+                  title:
+                    "Replay all main line moves starting from initial position.",
+                },
+                "All main line moves",
+              ),
+              m(
+                "option",
+                {
+                  value: "current",
+                  title:
+                    "Replay moves from initial position to displayed position.",
+                },
+                "To displayed position",
+              ),
+              m(
+                "option",
+                {
+                  value: "fromcurrent",
+                  title:
+                    "Replay all main line moves starting from displayed position.",
+                },
+                "From displayed position",
+              ),
+            ],
+          ),
+        ]),
+        m("div", [
+          m("p", "Display time per move:"),
+          m("input#gamereplay-time", {
+            type: "number",
+            min: 1,
+            step: 1,
+            placeholder: "Display time (ms)",
+            title:
+              "The display time length in milliseconds of each move. In real time mode, this controls moves that do not have a recorded time. In review mode, this controls non-poor moves.",
+          }),
+        ]),
+        m("div", [
+          m("p", "Minimum display time (Real time):"),
+          m("input#gamereplay-mintime", {
+            type: "number",
+            min: 1,
+            step: 1,
+            placeholder: "Minimum display time (ms)",
+            title:
+              "The minimum display time length in milliseconds of each move in real time mode. Leave blank to remove minimum display time limit.",
+          }),
+        ]),
+        m("div", [
+          m("p", "Maximum display time (Real time):"),
+          m("input#gamereplay-maxtime", {
+            type: "number",
+            min: 1,
+            step: 1,
+            placeholder: "Maximum display time (ms)",
+            title:
+              "The maximum display time length in milliseconds of each move in real time mode. Leave blank to remove maximum display time limit.",
+          }),
+        ]),
+        m("div", [
+          m("p", "Poor move display time (Review):"),
+          m("input#gamereplay-reviewtime", {
+            type: "number",
+            min: 1,
+            step: 1,
+            placeholder: "Poor move display time (ms)",
+            title:
+              "The display time length in milliseconds of poor moves in review mode.",
+          }),
+        ]),
+        m("div.control-buttons", [
+          m("button#gamereplay-cancel.ghost", { type: "button" }, "Cancel"),
+          m(
+            "button#gamereplay-start.primary",
+            { type: "button", onclick: startReplay },
+            "Start",
+          ),
         ]),
       ]),
       m("div#themedetectorcontainer"),
@@ -15145,6 +15498,18 @@ const buttonPuzzleSettingsSave = document.getElementById("puzzlesettings-save");
 const buttonPuzzleSettingsCancel = document.getElementById(
   "puzzlesettings-cancel",
 );
+const checkboxIsReplayMode = document.getElementById("isreplaymode");
+const divGameReplay = document.getElementById("gamereplay");
+const selectGameReplayMode = document.getElementById("gamereplay-mode");
+const selectGameReplayMove = document.getElementById("gamereplay-move");
+const inputGameReplayTime = document.getElementById("gamereplay-time");
+const inputGameReplayMinTime = document.getElementById("gamereplay-mintime");
+const inputGameReplayMaxTime = document.getElementById("gamereplay-maxtime");
+const inputGameReplayReviewTime = document.getElementById(
+  "gamereplay-reviewtime",
+);
+// const buttonGameReplayStart = document.getElementById("gamereplay-start");
+const buttonGameReplayCancel = document.getElementById("gamereplay-cancel");
 
 // Compact number formatting for the engine statistics (1.2M, 850k).
 function formatCount(value) {
@@ -15410,10 +15775,15 @@ let themedetector = new themeutil.ChessgroundThemeDetector(
 let evalhistorygraph = new evalhistory.EvaluationHistoryGraph(
   evalHistoryContainer,
   (index) => {
-    let moves = gametree
-      .GetCompleteMainLineMoveListOfMove(gametree.CurrentMove)
-      .split(" ");
-    if (index >= 0 && index <= moves.length && !isGameStarted.checked) {
+    if (
+      index >= 0 &&
+      index <= moves.length &&
+      !isGameStarted.checked &&
+      !checkboxIsReplayMode.checked
+    ) {
+      let moves = gametree
+        .GetCompleteMainLineMoveListOfMove(gametree.CurrentMove)
+        .split(" ");
       textMoves.value = moves.slice(0, index).join(" ");
       buttonSetFen.click();
     }
@@ -15470,21 +15840,24 @@ document.addEventListener("gameend", (event) => {
 });
 
 // Spacebar to play current best engine move (analysis mode)
-document.addEventListener("keydown", function (ev) {
+// Arrow keys to navigate through moves
+window.addEventListener("keydown", function (ev) {
   const tag =
     ev.target && ev.target.tagName ? ev.target.tagName.toLowerCase() : "";
   const isEditable =
     tag === "input" ||
     tag === "textarea" ||
     (ev.target && ev.target.isContentEditable === true);
+  const hasControlKeys = ev.altKey || ev.ctrlKey || ev.metaKey;
+  const isRepeat = ev.repeat;
   if (isEditable) return;
-  if (ev.altKey || ev.ctrlKey || ev.metaKey) return;
-  if (ev.repeat) return;
 
   if (
     (ev.code === "Space" || ev.key === " ") &&
     isAnalysis &&
-    isAnalysis.checked
+    isAnalysis.checked &&
+    !hasControlKeys &&
+    !isRepeat
   ) {
     ev.preventDefault();
     if (gatingPending) return;
@@ -15507,6 +15880,42 @@ document.addEventListener("keydown", function (ev) {
     setTimeout(function () {
       spacebarDebounce = false;
     }, 300);
+  } else if (ev.key == "ArrowLeft") {
+    ev.preventDefault();
+    if (ev.ctrlKey) {
+      buttonInitialPosition.click();
+    } else if (ev.shiftKey) {
+      const element = getClosestPositionLabel("left");
+      if (element instanceof HTMLElement) {
+        element.click();
+      }
+    } else if (!hasControlKeys) {
+      buttonPreviousPosition.click();
+    }
+  } else if (ev.key == "ArrowRight") {
+    ev.preventDefault();
+    if (ev.ctrlKey) {
+      buttonFinalPosition.click();
+    } else if (ev.shiftKey) {
+      const element = getClosestPositionLabel("right");
+      if (element instanceof HTMLElement) {
+        element.click();
+      }
+    } else if (!hasControlKeys) {
+      buttonNextPosition.click();
+    }
+  } else if (ev.key == "ArrowUp") {
+    ev.preventDefault();
+    const element = getClosestPositionLabel("above");
+    if (!hasControlKeys && element instanceof HTMLElement) {
+      element.click();
+    }
+  } else if (ev.key == "ArrowDown") {
+    ev.preventDefault();
+    const element = getClosestPositionLabel("below");
+    if (!hasControlKeys && element instanceof HTMLElement) {
+      element.click();
+    }
   }
 });
 
@@ -16777,7 +17186,7 @@ function GenerateBoardImage(
   let blackname = "?";
   let arrow_markers = [];
   let stroke_markers = [];
-  gametree.ForEachMoveUntilMove(gametree.CurrentMove, (move) => {
+  gametree.ForEachMoveUntilMove(gametree.CurrentMove).forEach((move) => {
     const parsed_text = moveutil.ParseTextActions(move.TextAfter);
     arrow_markers.push(parsed_text.get("cal") || "");
     stroke_markers.push(parsed_text.get("csl") || "");
@@ -17858,6 +18267,9 @@ new Module().then((loadedModule) => {
   };
 
   buttonUndo.onclick = function () {
+    if (buttonUndo.disabled) {
+      return;
+    }
     gametree.CutCurrentMove();
     gametree.ClearHistory();
     textFen.value = gametree.OriginalFEN;
@@ -19465,6 +19877,10 @@ new Module().then((loadedModule) => {
     divPuzzleSettings.classList.add("hidden");
   };
 
+  buttonGameReplayCancel.onclick = function () {
+    divGameReplay.classList.add("hidden");
+  };
+
   dropdownPGNDisplayMode.addEventListener("change", () => {
     pgn_div_mode = dropdownPGNDisplayMode.selectedIndex;
     updatePGNDivision();
@@ -20608,6 +21024,59 @@ function getPgnDiv(board, mode) {
   }
 }
 
+function getClosestPositionLabel(mode) {
+  const pgndiv = document.getElementById("pgndiv");
+  if (!pgndiv) {
+    return null;
+  }
+  const position_labels = pgndiv.getElementsByClassName(
+    "position-display-label",
+  );
+  if (!position_labels.length) {
+    return null;
+  }
+  const current_move_item = pgndiv.getElementsByClassName("current-move");
+  const current_move_element_rect = current_move_item.length
+    ? current_move_item[0].getBoundingClientRect()
+    : position_labels[0].getBoundingClientRect();
+  const x0 =
+    (current_move_element_rect.left + current_move_element_rect.right) / 2;
+  const y0 =
+    (current_move_element_rect.top + current_move_element_rect.bottom) / 2;
+  const find_mode = ["above", "below", "left", "right"].indexOf(mode);
+  let rect;
+  let element;
+  let i = 0;
+  let x, y, dx, dy;
+  let distance;
+  let min_distance = 9999999999999;
+  let target = null;
+  for (i = 0; i < position_labels.length; i++) {
+    element = position_labels[i];
+    if (element == current_move_item[0]) {
+      continue;
+    }
+    rect = element.getBoundingClientRect();
+    x = (rect.left + rect.right) / 2;
+    y = (rect.top + rect.bottom) / 2;
+    dx = Math.abs(x - x0);
+    dy = Math.abs(y - y0);
+    distance = dx * dx + dy * dy;
+    if (
+      (find_mode == 0 && y < y0 && dx < dy) ||
+      (find_mode == 1 && y > y0 && dx < dy) ||
+      (find_mode == 2 && x < x0 && dy < dx) ||
+      (find_mode == 3 && x > x0 && dy < dx)
+    ) {
+      if (distance < min_distance) {
+        min_distance = distance;
+        target = element;
+      }
+    }
+  }
+  return target;
+}
+
 function disableBoardMove() {
   chessground.set({
     movable: {
@@ -21150,31 +21619,48 @@ function DrawEvaluationHistoryGraph() {
   let eval_score_list = [];
   let move_number = -1;
   let passed_current_move = false;
+  let i = 0;
+  let is_half_move_mode =
+    dropdownPGNStyle[dropdownPGNStyle.selectedIndex].value.includes("half");
+  let turn = tmpboard.turn();
+  let half_move_number =
+    tmpboard.fullmoveNumber() * 2 - (tmpboard.turn() ? 1 : 0);
+  if (moves) {
+    for (i = 0; i < moves_san.length; i++) {
+      if (is_half_move_mode) {
+        moves_san[i] = `${half_move_number}. ${moves_san[i]}`;
+      } else {
+        moves_san[i] =
+          `${Math.ceil(half_move_number / 2)}${turn ? "." : "..."} ${moves_san[i]}`;
+      }
+      half_move_number++;
+      turn = !turn;
+    }
+  }
   if (moves_san[0] != "") {
     moves_san.unshift("");
   }
-  gametree.ForEachMoveOnBranchOfMove(gametree.CurrentMove, (move) => {
-    if (move instanceof moveutil.Move) {
-      if (!passed_current_move) {
-        move_number++;
-      }
-      if (move == gametree.CurrentMove.Move) {
-        passed_current_move = true;
-      }
-      let index = move.TextAfter.indexOf("[%eval ");
-      if (index >= 0) {
-        let index2 = move.TextAfter.indexOf("]", index + 7);
-        if (index2 >= 0) {
-          eval_score_list.push(move.TextAfter.substring(index + 7, index2));
-          return;
-        }
-      }
-      eval_score_list.push("");
+  gametree.ForEachMoveOnBranchOfMove(gametree.CurrentMove).forEach((move) => {
+    if (!passed_current_move) {
+      move_number++;
     }
+    if (move == gametree.CurrentMove.Move) {
+      passed_current_move = true;
+    }
+    let index = move.TextAfter.indexOf("[%eval ");
+    if (index >= 0) {
+      let index2 = move.TextAfter.indexOf("]", index + 7);
+      if (index2 >= 0) {
+        eval_score_list.push(move.TextAfter.substring(index + 7, index2));
+        return;
+      }
+    }
+    eval_score_list.push("");
   });
   evalhistorygraph.SetEvaluationHistory(eval_score_list, moves_san);
   evalhistorygraph.SetCurrentIndex(move_number);
   evalhistorygraph.Draw();
+  tmpboard.delete();
 }
 
 function updatePGNDivisionTimeoutCheck(auto_scroll) {
@@ -21337,7 +21823,6 @@ function updateChessground(apply_position) {
     chessground.set({
       lastMove: undefined,
     });
-    buttonUndo.disabled = true;
   } else {
     const lastMove = moveStack.split(" ").pop();
     const matchresult = lastMove.match(/[a-z]+[0-9]+/g);
@@ -21372,7 +21857,6 @@ function updateChessground(apply_position) {
         lastMoveTo,
       );
     }
-    buttonUndo.disabled = false;
   }
 
   chessground.setAutoShapes([]);
