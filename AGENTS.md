@@ -13,4 +13,4 @@ The main libraries it uses are:
 * `vercel.json` only redirects the old fairyground.vercel.app URL to the new domain and limits Vercel deployments to `main` (no preview deployments).
 * Do not include other chess or chess variant libraries not based on Fairy-Stockfish, since they will not have the same feature set.
 * Only stage and commit files that were added or changed intentionally in scope of the current task.
-* At the end of a task make sure that any changes unrelated to the task and temporary debugging code are reverted.
+* At the end of a task make sure that any changes unrelated to the task and temporary debugging code are reverted. `npm run clean` command on Linux/macOS platforms (or `npm run cleanwithcmd` if using Windows) is used for cleaning up generated files by the build commands.

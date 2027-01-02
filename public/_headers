@@ -2,30 +2,52 @@
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Embedder-Policy: require-corp
 
-/lib/stockfish.wasm
-  x-decompressed-content-length: 1463349
+/
+  Content-Security-Policy: frame-ancestors 'none';
+
+/share*
+  Content-Security-Policy: frame-ancestors 'none';
+
+/resources*
+  Content-Security-Policy: frame-ancestors 'none';
+
+/embed*
+  ! Cross-Origin-Embedder-Policy
+  Cross-Origin-Embedder-Policy: credentialless
+  Cross-Origin-Resource-Policy: cross-origin
+  Content-Security-Policy: frame-ancestors *;
 
 /*.avif
-  Cache-Control: public,max-age=3600,must-revalidate,stale-while-revalidate=2419200
+  Cache-Control: public,max-age=86400,must-revalidate,stale-while-revalidate=2419200
   CDN-Cache-Control: public,max-age=10,stale-while-revalidate=590
   Cloudflare-CDN-Cache-Control: public,max-age=10,stale-while-revalidate=590
 
 /*.svg
-  Cache-Control: public,max-age=3600,must-revalidate,stale-while-revalidate=2419200
+  Cache-Control: public,max-age=86400,must-revalidate,stale-while-revalidate=2419200
+  CDN-Cache-Control: public,max-age=10,stale-while-revalidate=590
+  Cloudflare-CDN-Cache-Control: public,max-age=10,stale-while-revalidate=590
+
+/*.png
+  Cache-Control: public,max-age=86400,must-revalidate,stale-while-revalidate=2419200
+  CDN-Cache-Control: public,max-age=10,stale-while-revalidate=590
+  Cloudflare-CDN-Cache-Control: public,max-age=10,stale-while-revalidate=590
+
+/*.mp3
+  Cache-Control: public,max-age=604800,must-revalidate,stale-while-revalidate=2419200
   CDN-Cache-Control: public,max-age=10,stale-while-revalidate=590
   Cloudflare-CDN-Cache-Control: public,max-age=10,stale-while-revalidate=590
 
 /*.woff2
-  Cache-Control: public,max-age=86400,must-revalidate,stale-while-revalidate=2419200
+  Cache-Control: public,max-age=604800,must-revalidate,stale-while-revalidate=2419200
   CDN-Cache-Control: public,max-age=10,stale-while-revalidate=590
   Cloudflare-CDN-Cache-Control: public,max-age=10,stale-while-revalidate=590
 
 /*.woff
-  Cache-Control: public,max-age=86400,must-revalidate,stale-while-revalidate=2419200
+  Cache-Control: public,max-age=604800,must-revalidate,stale-while-revalidate=2419200
   CDN-Cache-Control: public,max-age=10,stale-while-revalidate=590
   Cloudflare-CDN-Cache-Control: public,max-age=10,stale-while-revalidate=590
 
 /*.ttf
-  Cache-Control: public,max-age=86400,must-revalidate,stale-while-revalidate=2419200
+  Cache-Control: public,max-age=604800,must-revalidate,stale-while-revalidate=2419200
   CDN-Cache-Control: public,max-age=10,stale-while-revalidate=590
   Cloudflare-CDN-Cache-Control: public,max-age=10,stale-while-revalidate=590

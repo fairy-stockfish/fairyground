@@ -8,7 +8,11 @@ const WebSocketServer = WebSocket.Server;
 const PathSplitterMatcher = new RegExp("/", "g");
 const JSONSplitterMatcher = new RegExp("(?<=\\:|\\;|\\,)", "g");
 const OutputDirectory = "/public";
-const OutputDirectoryRoot = OutputDirectory + "/";
+const OutputDirectoryRoot = `${OutputDirectory}/`;
+const IndexHtmlPath = `${OutputDirectory}/index.html`;
+const ShareHtmlPath = `${OutputDirectory}/share.html`;
+const ResourcesHtmlPath = `${OutputDirectory}/resources.html`;
+const EmbedHtmlPath = `${OutputDirectory}/embed.html`;
 
 let port = 5015;
 
@@ -125,7 +129,29 @@ app.use(function (req, res, next) {
                   );
               } else {
                 res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
-                res.setHeader("Cross-Origin-Embedder-Policy", "require-corp");
+                if (
+                  req.path.startsWith(IndexHtmlPath) ||
+                  req.path.startsWith(ShareHtmlPath) ||
+                  req.path.startsWith(ResourcesHtmlPath)
+                ) {
+                  res.setHeader("Cross-Origin-Embedder-Policy", "require-corp");
+                  res.setHeader(
+                    "Content-Security-Policy",
+                    "frame-ancestors 'none';",
+                  );
+                } else if (req.path.startsWith(EmbedHtmlPath)) {
+                  res.setHeader(
+                    "Cross-Origin-Embedder-Policy",
+                    "credentialless",
+                  );
+                  res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
+                  res.setHeader(
+                    "Content-Security-Policy",
+                    "frame-ancestors *;",
+                  );
+                } else {
+                  res.setHeader("Cross-Origin-Embedder-Policy", "require-corp");
+                }
                 //res.setHeader("Cache-Control", "no-store,no-cache,must-revalidate,post-check=0,pre-check=0");
                 next();
               }
@@ -183,12 +209,12 @@ app.use(OutputDirectory, express.static(OutputDirectory.slice(1)));
 
 app.all("/", function (req, res) {
   console.log("[HTTP Server] Redirect to index page.");
-  res.redirect(`${OutputDirectory}/index.html`);
+  res.redirect(IndexHtmlPath);
 });
 
 app.all(OutputDirectoryRoot, function (req, res) {
   console.log("[HTTP Server] Redirect to index page.");
-  res.redirect(`${OutputDirectory}/index.html`);
+  res.redirect(IndexHtmlPath);
 });
 
 const httpserver = app.listen(port, function () {
@@ -234,9 +260,9 @@ function GetWorkingDirectoryFromExcutablePath(path) {
   let levels = path.split(PathLevelSeperatorMatcher);
   levels = levels.slice(0, -1);
   if (os.type == "Windows_NT") {
-    return levels.join("\\");
+    return levels.join("\\") + "\\";
   } else {
-    return levels.join("/");
+    return levels.join("/") + "/";
   }
 }
 

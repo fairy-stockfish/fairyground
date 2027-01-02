@@ -1,6 +1,6 @@
 # Ignore browserified bundles, which should be compiled instead
 public/**/*bundle.js
-public/ffish.wasm
+public/*.wasm
 public/*.html
 public/*.js
 public/lib

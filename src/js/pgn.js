@@ -8,7 +8,6 @@ const DiscreteMoveNumberMatcher = new RegExp("^\\d+\\.+$", "");
 const WhiteSpaceMatcher = new RegExp("[ ]+", "");
 const LineSplitterReplacer = new RegExp("\\r\\n|\\r", "g");
 const SymbolLengthSorted = ["!!", "!?", "?!", "??", "!", "?"];
-const AllTextLineSplitterMatcher = new RegExp("\\\\n", "g");
 
 export function ParseSinglePGN(PGNString) {
   if (typeof PGNString != "string") {
@@ -39,24 +38,11 @@ export function ParseSinglePGN(PGNString) {
       }
       headers.set(header, value.slice(1, -1));
     } else {
-      movetext = texts.slice(i).join(" ");
+      movetext = texts.slice(i).join("\n");
       break;
     }
   }
   return { headers: headers, moves: movetext };
-}
-
-export function ConvertSymbolToText(Symbol) {
-  if (typeof Symbol != "string") {
-    throw TypeError();
-  }
-  let num = 0;
-  if (Symbol.startsWith("$")) {
-    num = parseInt(Symbol[1]);
-  } else {
-    num = parseInt(Symbol[0]);
-  }
-  return movelib.Symbols[num];
 }
 
 export function GetSymbolFromMove(MoveText) {
@@ -79,23 +65,23 @@ function IsBracketEnclosureCorrect(Text) {
   if (typeof Text != "string") {
     throw TypeError();
   }
+  const brackets = new Map([
+    ["(", ")"],
+    ["{", "}"],
+  ]);
+  const open_brackets = [...brackets.keys()];
+  const close_brackets = [...brackets.values()];
   let stack = [];
   let i = 0;
   let ch;
+  let index = 0;
   for (i = 0; i < Text.length; i++) {
     ch = Text[i];
-    if (ch == "(" || ch == "[" || ch == "{") {
+    if (open_brackets.includes(ch)) {
       stack.push(ch);
-    } else if (ch == ")") {
-      if (stack.pop() != "(") {
-        return false;
-      }
-    } else if (ch == "]") {
-      if (stack.pop() != "[") {
-        return false;
-      }
-    } else if (ch == "}") {
-      if (stack.pop() != "{") {
+    } else if (close_brackets.includes(ch)) {
+      index = close_brackets.indexOf(ch);
+      if (stack.pop() != open_brackets[index]) {
         return false;
       }
     }
@@ -110,36 +96,45 @@ function PreprocessPGN(MovesText) {
   let i = 0;
   let isinbracket = 0;
   let result = [];
-  for (i = 0; i < MovesText.length; i++) {
-    if (MovesText[i] == " ") {
+  let linechange_formatted_text = MovesText.replace(
+    AllLineSplitterMatcher,
+    "\n",
+  );
+  for (i = 0; i < linechange_formatted_text.length; i++) {
+    if (linechange_formatted_text[i] == "\n") {
+      if (isinbracket == 0) {
+        result.push(" ");
+        continue;
+      }
+    } else if (linechange_formatted_text[i] == " ") {
       if (isinbracket > 0) {
         result.push("\x03");
         continue;
       }
-    } else if (MovesText[i] == "{") {
+    } else if (linechange_formatted_text[i] == "{") {
       isinbracket++;
       if (isinbracket == 1) {
         result.push(" {");
         continue;
       }
-    } else if (MovesText[i] == "}") {
+    } else if (linechange_formatted_text[i] == "}") {
       isinbracket--;
       if (isinbracket == 0) {
         result.push("} ");
         continue;
       }
-    } else if (MovesText[i] == "(") {
+    } else if (linechange_formatted_text[i] == "(") {
       if (isinbracket == 0) {
         result.push(" ( ");
         continue;
       }
-    } else if (MovesText[i] == ")") {
+    } else if (linechange_formatted_text[i] == ")") {
       if (isinbracket == 0) {
         result.push(" ) ");
         continue;
       }
     }
-    result.push(MovesText[i]);
+    result.push(linechange_formatted_text[i]);
   }
   return result.join("");
 }
@@ -187,11 +182,7 @@ export function ParsePGNMovesToMoveTree(
   let board = new FFishJSLibrary.Board(Variant, fen, IsFischerRandom);
   let tree = new movelib.MoveTree();
   let i = 0;
-  let items = PreprocessPGN(MovesText)
-    .trim()
-    .replace(AllPGNLineCommentMatcher, " ")
-    .replace(AllLineSplitterMatcher, " ")
-    .split(WhiteSpaceMatcher);
+  let items = PreprocessPGN(MovesText).trim().split(WhiteSpaceMatcher);
   let content = "";
   let aftermovenum = false;
   let stack = [];
@@ -220,16 +211,12 @@ export function ParsePGNMovesToMoveTree(
     if (content.startsWith("{") && content.endsWith("}")) {
       if (addingvariation || aftermovenum) {
         textbefore.push(
-          content
-            .slice(1, -1)
-            .replace(AllWhiteSpacePlaceHolderMatcher, " ")
-            .replace(AllTextLineSplitterMatcher, "\n"),
+          content.slice(1, -1).replace(AllWhiteSpacePlaceHolderMatcher, " "),
         );
       } else {
         pointer.Move.TextAfter += content
           .slice(1, -1)
-          .replace(AllWhiteSpacePlaceHolderMatcher, " ")
-          .replace(AllTextLineSplitterMatcher, "\n");
+          .replace(AllWhiteSpacePlaceHolderMatcher, " ");
       }
     } else if (content.startsWith("$")) {
       if (pointer == tree.RootNode || addingvariation || aftermovenum) {
