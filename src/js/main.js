@@ -4471,6 +4471,7 @@ const App = () => {
   let play_black = false;
   let play_move = false;
   let replay_mode = false;
+  let replay_timer_enabled = false;
   let board_setup_mode = false;
   let advanced_time_control = false;
   let during_play = false;
@@ -5826,6 +5827,75 @@ const App = () => {
       timing_system.TimingLogics[0].FormattedRemainingTime();
     document.getElementById("blacktime").textContent =
       timing_system.TimingLogics[1].FormattedRemainingTime();
+    gametree.GameHeaders.set(
+      "WhiteTimeControl",
+      timing_system.TimingLogics[0].ToString(),
+    );
+    gametree.GameHeaders.set(
+      "BlackTimeControl",
+      timing_system.TimingLogics[1].ToString(),
+    );
+  };
+
+  const setupReplayTimer = (skip_rounds) => {
+    let white_timer_settings;
+    let black_timer_settings;
+    let white_timing_logic;
+    let black_timing_logic;
+    let white_time_control;
+    let black_time_control;
+    let common_time_control;
+    if (timing_system) {
+      timing_system.destructor();
+    }
+    white_time_control = gametree.GameHeaders.get("WhiteTimeControl");
+    black_time_control = gametree.GameHeaders.get("BlackTimeControl");
+    common_time_control = gametree.GameHeaders.get("TimeControl");
+    if (white_time_control && black_time_control) {
+      white_timer_settings =
+        timing.CreateTimerSettingsFromString(white_time_control);
+      black_timer_settings =
+        timing.CreateTimerSettingsFromString(black_time_control);
+      if (!white_timer_settings) {
+        console.warn(`Invalid time control: ${white_time_control}`);
+        return false;
+      }
+      if (!black_timer_settings) {
+        console.warn(`Invalid time control: ${black_time_control}`);
+        return false;
+      }
+    } else if (common_time_control) {
+      white_timer_settings =
+        timing.CreateTimerSettingsFromString(common_time_control);
+      black_timer_settings =
+        timing.CreateTimerSettingsFromString(common_time_control);
+      if (!white_timer_settings || !black_timer_settings) {
+        console.warn(`Invalid time control: ${common_time_control}`);
+        return false;
+      }
+    } else {
+      return false;
+    }
+    white_timing_logic = timing.CreateTimingLogic(white_timer_settings);
+    black_timing_logic = timing.CreateTimingLogic(black_timer_settings);
+    timing_system = new timing.TimingSystem([
+      white_timing_logic,
+      black_timing_logic,
+    ]);
+    timing_system.SetCurrentRound(
+      gametree.OriginalFEN.split(/[ ]+/)[1] == "b" ? 1 : 0,
+    );
+    timing_system.SetOnTimeElapsedCallback(timerOnUpdate);
+    if (skip_rounds) {
+      timing_system.SkipRounds(skip_rounds);
+    }
+    document.getElementById("whitetime").textContent =
+      timing_system.TimingLogics[0].FormattedRemainingTime();
+    document.getElementById("blacktime").textContent =
+      timing_system.TimingLogics[1].FormattedRemainingTime();
+    white_timer_type = white_timer_settings.type;
+    black_timer_type = black_timer_settings.type;
+    return true;
   };
 
   const resetTimer = () => {
@@ -5839,7 +5909,7 @@ const App = () => {
   };
 
   function updateTimerOnMove() {
-    if (!during_play) {
+    if (!during_play && !replay_timer_enabled) {
       return;
     }
     const stm = document.getElementById("label-stm").innerText;
@@ -5848,10 +5918,15 @@ const App = () => {
     if (mover_round != timing_system.CurrentRound) {
       timing_system.NextRound();
     }
-    white_engine_remaining_time = timing_system.TimingLogics[0].TimeLeft();
-    white_engine_time_increment = timing_system.TimingLogics[0].TimeIncrement();
-    black_engine_remaining_time = timing_system.TimingLogics[1].TimeLeft();
-    black_engine_time_increment = timing_system.TimingLogics[1].TimeIncrement();
+
+    if (during_play) {
+      white_engine_remaining_time = timing_system.TimingLogics[0].TimeLeft();
+      white_engine_time_increment =
+        timing_system.TimingLogics[0].TimeIncrement();
+      black_engine_remaining_time = timing_system.TimingLogics[1].TimeLeft();
+      black_engine_time_increment =
+        timing_system.TimingLogics[1].TimeIncrement();
+    }
 
     if (stm == "white") {
       document.getElementById("whitetimer").classList.add("timer-active");
@@ -5860,7 +5935,9 @@ const App = () => {
       document.getElementById("whitetimer").classList.remove("timer-active");
       document.getElementById("blacktimer").classList.add("timer-active");
     } else {
-      gameEnd();
+      if (during_play) {
+        gameEnd();
+      }
       document.getElementById("whitetimer").classList.remove("timer-active");
       document.getElementById("blacktimer").classList.remove("timer-active");
     }
@@ -8891,6 +8968,8 @@ const App = () => {
     };
     let replay_moves = "";
     let starting_moves = "";
+    let replay_started = false;
+    let current_node = gametree.CurrentMove;
     if (maxtime > 0 && mintime > maxtime) {
       alert(
         "Cannot start replay because minimum display time is greater than maximum display time",
@@ -8903,15 +8982,12 @@ const App = () => {
       replay_moves = gametree.GetMainLineMoveList();
       gametree.ForEachMoveOnMainLine().slice(1).forEach(move_parser);
     } else if (replay_move == 1) {
-      replay_moves = gametree.GetMoveListOfMove(gametree.CurrentMove);
-      gametree
-        .ForEachMoveUntilMove(gametree.CurrentMove)
-        .slice(1)
-        .forEach(move_parser);
+      replay_moves = gametree.GetMoveListOfMove(current_node);
+      gametree.ForEachMoveUntilMove(current_node).slice(1).forEach(move_parser);
     } else if (replay_move == 2) {
-      replay_moves = gametree.GetMoveListAfterMove(gametree.CurrentMove);
-      starting_moves = gametree.GetMoveListOfMove(gametree.CurrentMove);
-      gametree.ForEachMoveAfterMove(gametree.CurrentMove).forEach(move_parser);
+      replay_moves = gametree.GetMoveListAfterMove(current_node);
+      starting_moves = gametree.GetMoveListOfMove(current_node);
+      gametree.ForEachMoveAfterMove(current_node).forEach(move_parser);
     }
     replay_handler.MovesToReplay = replay_moves ? replay_moves.split(" ") : [];
     replay_handler.StartingMoves = starting_moves;
@@ -8924,7 +9000,36 @@ const App = () => {
     replay_handler.RealTimeMoveTimes = realtime_move_times;
     replay_handler.PoorMoveMark = poor_move_marks;
     replay_handler.OnNextMoveCallback = (move_list) => {
-      console.log(move_list);
+      if (!replay_started) {
+        replay_started = true;
+        do {
+          if (mode != 1) {
+            break;
+          }
+          if (mintime >= 0 || maxtime >= 0) {
+            break;
+          }
+          if (replay_move == 2) {
+            let move_time;
+            replay_timer_enabled = setupReplayTimer(
+              gametree
+                .ForEachMoveUntilMove(current_node)
+                .slice(1)
+                .map((move) => {
+                  move_time = parseInt(
+                    moveutil.ParseTextActions(move.TextAfter).get("movetime"),
+                  );
+                  return move_time > 0 ? move_time : movetime;
+                }),
+            );
+          } else {
+            replay_timer_enabled = setupReplayTimer();
+          }
+          if (replay_timer_enabled) {
+            startTimer();
+          }
+        } while (0);
+      }
       textMoves.value = move_list;
       buttonSetFen.click();
     };
@@ -8937,6 +9042,10 @@ const App = () => {
   const stopReplay = () => {
     replay_handler.StopReplay();
     replay_mode = false;
+    if (replay_timer_enabled) {
+      deleteTimer();
+    }
+    replay_timer_enabled = false;
     m.redraw();
   };
 
@@ -9340,7 +9449,7 @@ const App = () => {
       ]),
       m(
         "div#timers",
-        { hidden: !advanced_time_control || app_mode != "play" },
+        { hidden: !advanced_time_control && !replay_timer_enabled },
         [
           m("div#whitetimer", [
             m("p", "White Time"),
@@ -10823,9 +10932,8 @@ const App = () => {
                     return;
                   }
                   play_move = false;
-                  window.setTimeout(() => {
-                    setFen(false, true);
-                  }, 10);
+                  onPositionSet();
+                  setFen(false, true);
                 },
                 hidden: true,
               },
@@ -11329,7 +11437,9 @@ const App = () => {
                 disabled: !is_ready,
                 title: "Click to set the FEN and the moves to the board.",
                 onclick: () => {
-                  resetTimer();
+                  if (!replay_timer_enabled) {
+                    resetTimer();
+                  }
                   stockfish.postMessage(`stop`);
                   stockfish.postMessage(`ucinewgame`);
                   if (fge.state.first_engine instanceof fge.Engine) {
@@ -11342,9 +11452,8 @@ const App = () => {
                     fge.state.analysis_engine.NewGame();
                   }
                   play_move = false;
-                  window.setTimeout(() => {
-                    setFen(true, analysis_mode);
-                  }, 10);
+                  onPositionSet();
+                  setFen(true, analysis_mode);
                 },
               },
               "Set position",
@@ -15180,7 +15289,7 @@ const App = () => {
             step: 1,
             placeholder: "Minimum display time (ms)",
             title:
-              "The minimum display time length in milliseconds of each move in real time mode. Leave blank to remove minimum display time limit.",
+              "The minimum display time length in milliseconds of each move in real time mode. Leave blank to remove minimum display time limit.\nNote: If this is set, clocks will not be displayed due to implementation complexity.",
           }),
         ]),
         m("div", [
@@ -15191,7 +15300,7 @@ const App = () => {
             step: 1,
             placeholder: "Maximum display time (ms)",
             title:
-              "The maximum display time length in milliseconds of each move in real time mode. Leave blank to remove maximum display time limit.",
+              "The maximum display time length in milliseconds of each move in real time mode. Leave blank to remove maximum display time limit.\nNote: If this is set, clocks will not be displayed due to implementation complexity.",
           }),
         ]),
         m("div", [
@@ -18694,9 +18803,9 @@ new Module().then((loadedModule) => {
     });
   };
 
-  pSetFen.onclick = onPositionSet;
+  // pSetFen.onclick = onPositionSet;
 
-  buttonSetFen.onclick = onPositionSet;
+  // buttonSetFen.onclick = onPositionSet;
 
   buttonNextPosition.onclick = function () {
     if (gametree.CurrentMove.NextNodes[0]) {

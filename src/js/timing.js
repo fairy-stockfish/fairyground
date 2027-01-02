@@ -135,6 +135,10 @@ class BaseTimingLogic {
   TimeIncrement() {
     return 0;
   }
+
+  ToString() {
+    return `${this.InitialTime / 1000}`;
+  }
 }
 
 class InfiniteTimingLogic extends BaseTimingLogic {
@@ -178,6 +182,10 @@ class InfiniteTimingLogic extends BaseTimingLogic {
   TimeIncrement() {
     return 2147483647;
   }
+
+  ToString() {
+    return "∞";
+  }
 }
 
 class FischerTimingLogic extends BaseTimingLogic {
@@ -216,6 +224,10 @@ class FischerTimingLogic extends BaseTimingLogic {
   TimeIncrement() {
     return this.TimeGain;
   }
+
+  ToString() {
+    return `${this.InitialTime / 1000}+${this.TimeGain / 1000}`;
+  }
 }
 
 class FixedTimeTimingLogic extends BaseTimingLogic {
@@ -239,6 +251,10 @@ class FixedTimeTimingLogic extends BaseTimingLogic {
   TimeIncrement() {
     return this.InitialTime;
   }
+
+  ToString() {
+    return `${this.InitialTime / 1000}*`;
+  }
 }
 
 class HourglassTimingLogic extends BaseTimingLogic {
@@ -259,10 +275,11 @@ class HourglassTimingLogic extends BaseTimingLogic {
     if (OpponentTimingLogic instanceof BaseTimingLogic) {
       this.RemainingTime += OpponentTimingLogic.PreviousUsedTime();
       this.PreviousStartRemainingTime = this.RemainingTime;
-    } else if (typeof OpponentTimingLogic == "undefined") {
-    } else {
-      throw TypeError();
     }
+  }
+
+  ToString() {
+    return `${this.InitialTime / 1000}$`;
   }
 }
 
@@ -349,6 +366,10 @@ class ByoyomiTimingLogic extends BaseTimingLogic {
       return this.ByoyomiPeriodLength;
     }
   }
+
+  ToString() {
+    return `${this.InitialTime / 1000}|${this.ByoyomiPeriodLength / 1000}(${this.ByoyomiPeriodCount})`;
+  }
 }
 
 class SimpleDelayTimingLogic extends BaseTimingLogic {
@@ -403,6 +424,10 @@ class SimpleDelayTimingLogic extends BaseTimingLogic {
   TimeLeft() {
     return this.RemainingTime + this.RemainingDelayTime;
   }
+
+  ToString() {
+    return `${this.InitialTime / 1000}d/${this.DelayTime / 1000}`;
+  }
 }
 
 class BronsteinTimingLogic extends BaseTimingLogic {
@@ -430,8 +455,13 @@ class BronsteinTimingLogic extends BaseTimingLogic {
       this.RemainingTime + this.Increment,
     );
     this.PreviousStartRemainingTime = this.RemainingTime;
+    this.PreviousElapsedTime = 0;
     this.Running = true;
     this.StartedBefore = true;
+  }
+
+  ToString() {
+    return `${this.InitialTime / 1000}d+${this.Increment / 1000}`;
   }
 }
 
@@ -488,6 +518,7 @@ export class TimingSystem {
     if (this.Running) {
       return;
     }
+    this.PreviousRound = -1;
     this.CurrentRound = Math.floor(MoverRound);
   }
 
@@ -522,7 +553,9 @@ export class TimingSystem {
     if (this.TimerInstance == null) {
       this.PreviousTime = Date.now();
       let timinglogic = this.TimingLogics[this.CurrentRound];
-      timinglogic.OnCountDownStart();
+      timinglogic.OnCountDownStart(
+        this.PreviousRound < 0 ? null : this.TimingLogics[this.PreviousRound],
+      );
       if (this.OnRoundSwitchedCallback) {
         this.OnRoundSwitchedCallback(
           this,
@@ -534,19 +567,19 @@ export class TimingSystem {
       }
       this.PreviousRound = this.CurrentRound;
       this.TimerInstance = setInterval(() => {
-        timinglogic = this.TimingLogics[this.PreviousRound];
+        timinglogic = this.TimingLogics[this.CurrentRound];
         timinglogic.Elapse(Date.now() - this.PreviousTime);
         if (timinglogic.IsOutOfTime()) {
           timinglogic.OnCountDownStop();
           this.StopTiming();
           if (this.OnOutOfTimeCallback) {
-            this.OnOutOfTimeCallback(this, this.PreviousRound);
+            this.OnOutOfTimeCallback(this, this.CurrentRound);
           }
         } else {
           if (this.OnTimeElapsedCallback) {
             this.OnTimeElapsedCallback(
               this,
-              this.PreviousRound,
+              this.CurrentRound,
               timinglogic.RemainingTime,
               timinglogic.FormattedRemainingTime((Date.now() & 1023) < 512),
               timinglogic.IsInTimeoutMargin(),
@@ -589,6 +622,27 @@ export class TimingSystem {
           used_time,
         );
       }
+    }
+  }
+
+  SkipRounds(TimeElapsedList) {
+    if (!(TimeElapsedList instanceof Array)) {
+      throw TypeError();
+    }
+    if (this.Running) {
+      return;
+    }
+    let i = 0;
+    let timinglogic = this.TimingLogics[this.CurrentRound];
+    for (i = 0; i < TimeElapsedList.length; i++) {
+      timinglogic.OnCountDownStart(
+        this.PreviousRound < 0 ? null : this.TimingLogics[this.PreviousRound],
+      );
+      timinglogic.Elapse(TimeElapsedList[i]);
+      timinglogic.OnCountDownStop();
+      this.PreviousRound = this.CurrentRound;
+      this.CurrentRound = (this.CurrentRound + 1) % this.TotalRoundsPerTurn;
+      timinglogic = this.TimingLogics[this.CurrentRound];
     }
   }
 
@@ -742,5 +796,81 @@ export function CreateTimingLogic(TimingSettings) {
     return new BronsteinTimingLogic(initial_time, increment, timeout_margin);
   } else {
     throw Error(`Invalid timer type: ${TimingSettings.type}`);
+  }
+}
+
+export function CreateTimerSettingsFromString(TimerString) {
+  if (typeof TimerString != "string") {
+    throw TypeError();
+  }
+  function parse_number(num) {
+    let result = parseFloat(num);
+    if (result != result) {
+      return -1;
+    }
+    return result;
+  }
+  const timer_settings = {
+    type: "sudden death",
+    initial_time: 0,
+    increment: 0,
+    byoyomi_periods: 0,
+    byoyomi_period_length: 0,
+    delay_time: 0,
+    timeout_margin: 0,
+  };
+  let string_parts;
+  if (TimerString.includes("d+")) {
+    string_parts = TimerString.split("d+");
+    timer_settings.type = BronsteinTimingLogic.TYPE;
+    timer_settings.initial_time = parse_number(string_parts[0]);
+    timer_settings.increment = parse_number(string_parts[1]);
+  } else if (TimerString.includes("d/")) {
+    string_parts = TimerString.split("d/");
+    timer_settings.type = SimpleDelayTimingLogic.TYPE;
+    timer_settings.initial_time = parse_number(string_parts[0]);
+    timer_settings.delay_time = parse_number(string_parts[1]);
+  } else if (TimerString.endsWith("$")) {
+    timer_settings.type = HourglassTimingLogic.TYPE;
+    timer_settings.initial_time = parse_number(TimerString);
+  } else if (TimerString.endsWith("*")) {
+    timer_settings.type = FixedTimeTimingLogic.TYPE;
+    timer_settings.initial_time = parse_number(TimerString);
+  } else if (TimerString.includes("|")) {
+    string_parts = TimerString.split("|");
+    timer_settings.type = ByoyomiTimingLogic.TYPE;
+    timer_settings.initial_time = parse_number(string_parts[0]);
+    string_parts = string_parts[1].split("(");
+    timer_settings.byoyomi_period_length = parse_number(string_parts[0]);
+    timer_settings.byoyomi_periods = parse_number(string_parts[1]);
+  } else if (TimerString.includes("+")) {
+    string_parts = TimerString.split("+");
+    timer_settings.type = FischerTimingLogic.TYPE;
+    timer_settings.initial_time = parse_number(string_parts[0]);
+    timer_settings.increment = parse_number(string_parts[1]);
+  } else if (TimerString == "∞") {
+    timer_settings.type = InfiniteTimingLogic.TYPE;
+    timer_settings.initial_time = 1;
+  } else {
+    timer_settings.type = BaseTimingLogic.TYPE;
+    timer_settings.initial_time = parse_number(TimerString);
+  }
+  timer_settings.initial_time = Math.round(timer_settings.initial_time * 1000);
+  timer_settings.increment = Math.round(timer_settings.increment * 1000);
+  timer_settings.byoyomi_periods = Math.round(timer_settings.byoyomi_periods);
+  timer_settings.byoyomi_period_length = Math.round(
+    timer_settings.byoyomi_period_length * 1000,
+  );
+  timer_settings.delay_time = Math.round(timer_settings.delay_time * 1000);
+  if (
+    timer_settings.initial_time > 0 &&
+    timer_settings.increment >= 0 &&
+    timer_settings.byoyomi_periods >= 0 &&
+    timer_settings.byoyomi_period_length >= 0 &&
+    timer_settings.delay_time >= 0
+  ) {
+    return timer_settings;
+  } else {
+    return null;
   }
 }
